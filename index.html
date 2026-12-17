@@ -132,6 +132,7 @@ select{flex:1 1 200px;min-height:42px;border:1px solid var(--line);border-radius
         <select id="topic" aria-label="Question type"></select>
         <label class="chip"><input type="checkbox" id="missed"> Missed only</label>
         <label class="chip"><input type="checkbox" id="shuf"> Shuffle</label>
+        <label class="chip"><input type="checkbox" id="fcm"> Flashcards</label>
       </div>
       <div class="stats">
         <div class="stat"><b id="left">0</b><span>Items left</span></div>
@@ -218,7 +219,7 @@ function openMoina(){const f=$("mframe");if(mLoaded){fitFrame();return}mLoaded=t
 function drawHome(){const box=$("home");box.innerHTML="";const all=countFor("all","");
   ["",...TOPICS()].forEach((t,k)=>{const c=countFor("all",t);const ks=["id","en","re"].map(x=>[x,countFor(x,t).t]).filter(x=>x[1]).map(x=>x[1]+" "+PN[x[0]].toLowerCase());
     const b=card(t?String(k):"★",t?"var(--brand)":"var(--accent)",t||"All sections",t?ks.join(" · "):"Every question from this subject",c);b.onclick=()=>{st.topic=t;st.part="all";go("quiz",true)};box.appendChild(b)})}
-function drawTypes(){const sel=$("topic");sel.innerHTML="";PARTS.forEach(p=>{const c=countFor(p.k,st.topic);if(!c.t)return;const x=document.createElement("option");x.value=p.k;x.textContent=p.n+" ("+c.r+"/"+c.t+")";sel.appendChild(x)});{const c=countFor("all",st.topic);if(c.t){const x=document.createElement("option");x.value="fc";x.textContent="Flashcards ("+c.r+"/"+c.t+")";sel.appendChild(x)}}sel.value=isFc()?"fc":(st.part||"all")}
+function drawTypes(){const sel=$("topic");sel.innerHTML="";PARTS.forEach(p=>{const c=countFor(p.k,st.topic);if(!c.t)return;const x=document.createElement("option");x.value=p.k;x.textContent=p.n+" ("+c.r+"/"+c.t+")";sel.appendChild(x)});sel.value=st.part||"all"}
 function drawOverall(){const xs=ITEMS.filter(it=>it.subj===st.subj),r=xs.filter(it=>prog[it.id]===1).length;$("ovPct").textContent=(xs.length?Math.round(100*r/xs.length):0)+"%";$("ovTxt").textContent=r+" of "+xs.length+" correct"}
 function gilOff(){stopGuide();try{Gil.abort();Gil.stopWatch()}catch(e){}}
 function go(v,fresh){if(v!=="quiz")gilOff();st.view=v;save("ms-state",st);
@@ -231,7 +232,7 @@ function shuffle(a){for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random
 function start(keepPos){save("ms-state",st);ITEMS.forEach(x=>delete x._r);
   list=ITEMS.filter(it=>it.subj===st.subj&&(st.part==="all"||it.part===st.part)&&(!st.topic||it.topic===st.topic)&&(!st.missed||prog[it.id]!==1));
   if(st.shuf)shuffle(list);i=keepPos?Math.min(st.i||0,list.length):0;rightCount=0;streak=0;
-  $("curName").textContent=st.topic||"All sections";$("missed").checked=!!st.missed;$("shuf").checked=!!st.shuf;drawTypes();drawOverall();show()}
+  $("curName").textContent=st.topic||"All sections";$("missed").checked=!!st.missed;$("shuf").checked=!!st.shuf;$("fcm").checked=isFc();drawTypes();drawOverall();show()}
 function drawBar(){$("barI").style.width=(list.length?100*i/list.length:0)+"%";$("left").textContent=Math.max(0,list.length-i);$("score").textContent=rightCount;$("streak").textContent=streak}
 function show(){checked=false;st.i=i;save("ms-state",st);drawBar();stopGuide();gWords=[];try{Gil.abort();Gil.watch()}catch(e){}
   const box=$("qcard"),rc=$("rcard");rc.hidden=true;rc.innerHTML="";box.classList.remove("fcm");fcApi=null;
@@ -278,9 +279,10 @@ function mark(it,g,override){const was=it._r;const r=g==="right";if(r&&!was)righ
 function next(){try{Gil.die()}catch(e){}list[i]&&delete list[i]._r;i++;show();window.scrollTo({top:$("qcard").offsetTop-70,behavior:"smooth"})}
 $("crumb").onclick=()=>{if(st.view!=="subj")go("subj")};
 $("chg").onclick=()=>go("home");
-$("topic").onchange=e=>{const v=e.target.value;st.fcBy=st.fcBy||{};st.fcBy[st.subj]=v==="fc";st.part=v==="fc"?"all":v;start()};
+$("topic").onchange=e=>{st.part=e.target.value;start()};
 $("missed").onchange=e=>{st.missed=e.target.checked;start()};
 $("shuf").onchange=e=>{st.shuf=e.target.checked;start()};
+$("fcm").onchange=e=>{st.fcBy=st.fcBy||{};st.fcBy[st.subj]=e.target.checked;save("ms-state",st);show()};
 const isFc=()=>!!(st.fcBy&&st.fcBy[st.subj]);
 /* ---------- flashcard mode: tap / drag down / Space flips; swipe, buttons or arrows grade ---------- */
 let fcApi=null;
