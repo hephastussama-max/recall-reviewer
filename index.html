@@ -282,8 +282,8 @@ $("chg").onclick=()=>go("home");
 $("topic").onchange=e=>{st.part=e.target.value;start()};
 $("missed").onchange=e=>{st.missed=e.target.checked;start()};
 $("shuf").onchange=e=>{st.shuf=e.target.checked;start()};
-$("fcm").onchange=e=>{st.fcBy=st.fcBy||{};st.fcBy[st.subj]=e.target.checked;save("ms-state",st);show()};
-const isFc=()=>!!(st.fcBy&&st.fcBy[st.subj]);
+$("fcm").onchange=e=>{st.fc=e.target.checked;save("ms-state",st);show()};
+const isFc=()=>!!st.fc;
 /* ---------- flashcard mode: tap / drag down / Space flips; swipe, buttons or arrows grade ---------- */
 let fcApi=null;
 const FC_ARROW='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M5 12l7 7 7-7"/></svg>';
