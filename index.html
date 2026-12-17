@@ -110,6 +110,10 @@ select{flex:1 1 200px;min-height:42px;border:1px solid var(--line);border-radius
 .stamp.ok{right:16px;color:var(--good);border-color:var(--good);transform:rotate(8deg)}
 .stamp.no{left:16px;color:var(--bad);border-color:var(--bad);transform:rotate(-8deg)}
 .soft.miss{color:var(--bad);background:color-mix(in srgb,var(--bad) 8%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bad) 25%,transparent);flex:1 1 140px}
+.secrow{display:flex;gap:8px;align-items:stretch}.secrow .opt2{flex:1;min-width:0}
+.fcbtn{flex:0 0 84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));border-radius:var(--r);background:var(--tint2);color:color-mix(in srgb,var(--accent) 70%,#5a2a00);font-family:inherit;font-weight:800;font-size:12px;cursor:pointer;padding:8px 4px;box-shadow:0 10px 26px -20px rgba(14,60,80,.45);transition:transform .18s cubic-bezier(.2,.9,.3,1.35)}
+.fcbtn:hover{transform:translateY(-2px)}.fcbtn:active{transform:scale(.97)}.fcbtn:focus-visible{outline:3px solid var(--brand);outline-offset:2px}.fcbtn svg{width:24px;height:24px}
+@media (max-width:420px){.fcbtn{flex-basis:70px;font-size:11px}}
 #moina iframe{display:block;width:100%;min-height:640px;border:0;background:transparent}
 @media (prefers-reduced-motion:reduce){.fc-in,.fcard{transition:none!important}}
 /* ===== Gil (from the original reviewers) ===== */
@@ -218,7 +222,7 @@ function openMoina(){const f=$("mframe");if(mLoaded){fitFrame();return}mLoaded=t
   f.srcdoc=MOINA_HTML}
 function drawHome(){const box=$("home");box.innerHTML="";const all=countFor("all","");
   ["",...TOPICS()].forEach((t,k)=>{const c=countFor("all",t);const ks=["id","en","re"].map(x=>[x,countFor(x,t).t]).filter(x=>x[1]).map(x=>x[1]+" "+PN[x[0]].toLowerCase());
-    const b=card(t?String(k):"★",t?"var(--brand)":"var(--accent)",t||"All sections",t?ks.join(" · "):"Every question from this subject",c);b.onclick=()=>{st.topic=t;st.part="all";go("quiz",true)};box.appendChild(b)})}
+    const b=card(t?String(k):"★",t?"var(--brand)":"var(--accent)",t||"All sections",t?ks.join(" · "):"Every question from this subject",c);b.onclick=()=>{st.topic=t;st.part="all";st.fc=false;go("quiz",true)};const row=document.createElement("div");row.className="secrow";const fb=document.createElement("button");fb.type="button";fb.className="fcbtn";fb.innerHTML=FC_ICON+"<span>Flashcards</span>";fb.setAttribute("aria-label","Study "+(t||"all sections")+" as flashcards");fb.onclick=()=>{st.topic=t;st.part="all";st.fc=true;go("quiz",true)};row.append(b,fb);box.appendChild(row)})}
 function drawTypes(){const sel=$("topic");sel.innerHTML="";PARTS.forEach(p=>{const c=countFor(p.k,st.topic);if(!c.t)return;const x=document.createElement("option");x.value=p.k;x.textContent=p.n+" ("+c.r+"/"+c.t+")";sel.appendChild(x)});sel.value=st.part||"all"}
 function drawOverall(){const xs=ITEMS.filter(it=>it.subj===st.subj),r=xs.filter(it=>prog[it.id]===1).length;$("ovPct").textContent=(xs.length?Math.round(100*r/xs.length):0)+"%";$("ovTxt").textContent=r+" of "+xs.length+" correct"}
 function gilOff(){stopGuide();try{Gil.abort();Gil.stopWatch()}catch(e){}}
@@ -286,6 +290,7 @@ $("fcm").onchange=e=>{st.fc=e.target.checked;save("ms-state",st);show()};
 const isFc=()=>!!st.fc;
 /* ---------- flashcard mode: tap / drag down / Space flips; swipe, buttons or arrows grade ---------- */
 let fcApi=null;
+const FC_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="14" height="13" rx="2.5"/><path d="M7 3h11.5A2.5 2.5 0 0 1 21 5.5V16"/></svg>';
 const FC_ARROW='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M5 12l7 7 7-7"/></svg>';
 function fcRender(it){const box=$("qcard");box.classList.add("fcm");
   const ans=it.list?'<ul>'+it.list.map(x=>'<li><b>•</b><span>'+esc(x)+'</span></li>').join("")+'</ul>':esc(it.a);
