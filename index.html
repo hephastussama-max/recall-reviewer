@@ -110,10 +110,10 @@ select{flex:1 1 200px;min-height:42px;border:1px solid var(--line);border-radius
 .stamp.ok{right:16px;color:var(--good);border-color:var(--good);transform:rotate(8deg)}
 .stamp.no{left:16px;color:var(--bad);border-color:var(--bad);transform:rotate(-8deg)}
 .soft.miss{color:var(--bad);background:color-mix(in srgb,var(--bad) 8%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bad) 25%,transparent);flex:1 1 140px}
-.secrow{display:flex;gap:8px;align-items:stretch}.secrow .opt2{flex:1;min-width:0}
-.fcbtn{flex:0 0 84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));border-radius:var(--r);background:var(--tint2);color:color-mix(in srgb,var(--accent) 70%,#5a2a00);font-family:inherit;font-weight:800;font-size:12px;cursor:pointer;padding:8px 4px;box-shadow:0 10px 26px -20px rgba(14,60,80,.45);transition:transform .18s cubic-bezier(.2,.9,.3,1.35)}
-.fcbtn:hover{transform:translateY(-2px)}.fcbtn:active{transform:scale(.97)}.fcbtn:focus-visible{outline:3px solid var(--brand);outline-offset:2px}.fcbtn svg{width:24px;height:24px}
-@media (max-width:420px){.fcbtn{flex-basis:70px;font-size:11px}}
+.dpanel{overflow:hidden;max-height:0;transition:max-height .35s cubic-bezier(.2,.8,.2,1)}
+.dpanel .fface.bk{transform:none;min-height:0;margin-top:8px;backface-visibility:visible;-webkit-backface-visibility:visible}
+.fc.drop .fface{min-height:220px}
+#mode{flex:1 1 220px}
 #moina iframe{display:block;width:100%;min-height:640px;border:0;background:transparent}
 @media (prefers-reduced-motion:reduce){.fc-in,.fcard{transition:none!important}}
 /* ===== Gil (from the original reviewers) ===== */
@@ -136,7 +136,7 @@ select{flex:1 1 200px;min-height:42px;border:1px solid var(--line);border-radius
         <select id="topic" aria-label="Question type"></select>
         <label class="chip"><input type="checkbox" id="missed"> Missed only</label>
         <label class="chip"><input type="checkbox" id="shuf"> Shuffle</label>
-        <label class="chip"><input type="checkbox" id="fcm"> Flashcards</label>
+        <select id="mode" aria-label="Study mode"><option value="type">Mode: Type answers</option><option value="flip">Mode: Flashcards (flip)</option><option value="drop">Mode: Flashcards (drag down)</option></select>
       </div>
       <div class="stats">
         <div class="stat"><b id="left">0</b><span>Items left</span></div>
@@ -222,7 +222,7 @@ function openMoina(){const f=$("mframe");if(mLoaded){fitFrame();return}mLoaded=t
   f.srcdoc=MOINA_HTML}
 function drawHome(){const box=$("home");box.innerHTML="";const all=countFor("all","");
   ["",...TOPICS()].forEach((t,k)=>{const c=countFor("all",t);const ks=["id","en","re"].map(x=>[x,countFor(x,t).t]).filter(x=>x[1]).map(x=>x[1]+" "+PN[x[0]].toLowerCase());
-    const b=card(t?String(k):"★",t?"var(--brand)":"var(--accent)",t||"All sections",t?ks.join(" · "):"Every question from this subject",c);b.onclick=()=>{st.topic=t;st.part="all";st.fc=false;go("quiz",true)};const row=document.createElement("div");row.className="secrow";const fb=document.createElement("button");fb.type="button";fb.className="fcbtn";fb.innerHTML=FC_ICON+"<span>Flashcards</span>";fb.setAttribute("aria-label","Study "+(t||"all sections")+" as flashcards");fb.onclick=()=>{st.topic=t;st.part="all";st.fc=true;go("quiz",true)};row.append(b,fb);box.appendChild(row)})}
+    const b=card(t?String(k):"★",t?"var(--brand)":"var(--accent)",t||"All sections",t?ks.join(" · "):"Every question from this subject",c);b.onclick=()=>{st.topic=t;st.part="all";go("quiz",true)};box.appendChild(b)})}
 function drawTypes(){const sel=$("topic");sel.innerHTML="";PARTS.forEach(p=>{const c=countFor(p.k,st.topic);if(!c.t)return;const x=document.createElement("option");x.value=p.k;x.textContent=p.n+" ("+c.r+"/"+c.t+")";sel.appendChild(x)});sel.value=st.part||"all"}
 function drawOverall(){const xs=ITEMS.filter(it=>it.subj===st.subj),r=xs.filter(it=>prog[it.id]===1).length;$("ovPct").textContent=(xs.length?Math.round(100*r/xs.length):0)+"%";$("ovTxt").textContent=r+" of "+xs.length+" correct"}
 function gilOff(){stopGuide();try{Gil.abort();Gil.stopWatch()}catch(e){}}
@@ -236,11 +236,11 @@ function shuffle(a){for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random
 function start(keepPos){save("ms-state",st);ITEMS.forEach(x=>delete x._r);
   list=ITEMS.filter(it=>it.subj===st.subj&&(st.part==="all"||it.part===st.part)&&(!st.topic||it.topic===st.topic)&&(!st.missed||prog[it.id]!==1));
   if(st.shuf)shuffle(list);i=keepPos?Math.min(st.i||0,list.length):0;rightCount=0;streak=0;
-  $("curName").textContent=st.topic||"All sections";$("missed").checked=!!st.missed;$("shuf").checked=!!st.shuf;$("fcm").checked=isFc();drawTypes();drawOverall();show()}
+  $("curName").textContent=st.topic||"All sections";$("missed").checked=!!st.missed;$("shuf").checked=!!st.shuf;$("mode").value=fcMode();drawTypes();drawOverall();show()}
 function drawBar(){$("barI").style.width=(list.length?100*i/list.length:0)+"%";$("left").textContent=Math.max(0,list.length-i);$("score").textContent=rightCount;$("streak").textContent=streak}
 function show(){checked=false;st.i=i;save("ms-state",st);drawBar();stopGuide();gWords=[];try{Gil.abort();Gil.watch()}catch(e){}
   const box=$("qcard"),rc=$("rcard");rc.hidden=true;rc.innerHTML="";box.classList.remove("fcm");fcApi=null;
-  $("qhint").textContent=isFc()?"Tap the card, drag it down or press Space to flip. Then swipe right (Got it) or left (Missed it), or use the buttons or arrow keys.":"Type your answer, then press Enter or Check. Small spelling mistakes are fine. Too strict? Tap \"Count it as correct\".";
+  $("qhint").textContent=fcMode()==="flip"?"Tap the card, drag it down or press Space to flip. Then swipe right (Got it) or left (Missed it), or use the buttons or arrow keys.":fcMode()==="drop"?"Drag the card down (or tap it, or press Space) to pull the answer down. Drag it back up to hide it. Then swipe right (Got it) or left (Missed it).":"Type your answer, then press Enter or Check. Small spelling mistakes are fine. Too strict? Tap \"Count it as correct\".";
   if(!list.length){box.innerHTML='<div class="empty">'+(st.missed?"No missed questions here. Nice work!":"No questions match.")+'</div>';return}
   if(i>=list.length){try{Gil.abort();Gil.stopWatch()}catch(e){}const pct=Math.round(100*rightCount/list.length);
     box.innerHTML='<div class="done"><div class="big">'+rightCount+' / '+list.length+'</div><p>'+pct+'% right this round.</p><div class="btns"><button class="next" id="again">Start again</button><button class="soft" id="redo">Retry missed</button></div></div>';
@@ -286,47 +286,53 @@ $("chg").onclick=()=>go("home");
 $("topic").onchange=e=>{st.part=e.target.value;start()};
 $("missed").onchange=e=>{st.missed=e.target.checked;start()};
 $("shuf").onchange=e=>{st.shuf=e.target.checked;start()};
-$("fcm").onchange=e=>{st.fc=e.target.checked;save("ms-state",st);show()};
-const isFc=()=>!!st.fc;
-/* ---------- flashcard mode: tap / drag down / Space flips; swipe, buttons or arrows grade ---------- */
+$("mode").onchange=e=>{st.modeBy=st.modeBy||{};st.modeBy[st.subj]=e.target.value;save("ms-state",st);show()};
+const fcMode=()=>(st.modeBy&&st.modeBy[st.subj])||"type";const isFc=()=>fcMode()!=="type";
+/* ---------- flashcards. flip: card turns over. drop: dragging the card down pulls the answer out below it.
+   Both: tap or Space reveals; swipe right/left, the buttons or the arrow keys grade. ---------- */
 let fcApi=null;
-const FC_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="14" height="13" rx="2.5"/><path d="M7 3h11.5A2.5 2.5 0 0 1 21 5.5V16"/></svg>';
 const FC_ARROW='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M5 12l7 7 7-7"/></svg>';
-function fcRender(it){const box=$("qcard");box.classList.add("fcm");
+function fcRender(it){const box=$("qcard");box.classList.add("fcm");const drop=fcMode()==="drop";
   const ans=it.list?'<ul>'+it.list.map(x=>'<li><b>•</b><span>'+esc(x)+'</span></li>').join("")+'</ul>':esc(it.a);
   let back='<div class="qhead">Answer</div><div class="key">'+ans+'</div>';
   if(it.note)back+='<div class="note">Note: '+esc(it.note)+'</div>';
   if(it.mn)back+='<div class="ex m"><b>Mnemonic</b><span>'+esc(it.mn)+'</span></div>';
   if(it.why&&it.why!==it.a)back+='<div class="ex w"><b>Rationale</b><span>'+esc(it.why)+'</span></div>';
   if(it.clue)back+='<div class="ex c"><b>Next-time clue</b><span>'+esc(it.clue)+'</span></div>';
+  const front='<div class="fface"><div><span class="tag p">'+esc(it.partName)+'</span><span class="tag">'+esc(it.topic)+' · '+it.n+'</span></div><div class="qt">'+esc(it.q)+'</div><div class="fhint">'+FC_ARROW+(drop?'Drag down to reveal the answer':'Tap or drag down to flip')+'</div></div>';
   box.innerHTML='<div class="qhead">Card <em>'+(i+1)+'</em> / '+list.length+'</div>'+
     '<div class="fcard" id="fcard"><span class="stamp ok">GOT IT</span><span class="stamp no">MISSED</span>'+
-    '<div class="fc" id="fc" tabindex="0" role="button" aria-label="Flashcard, question side. Press Space to flip."><div class="fc-in">'+
-    '<div class="fface"><div><span class="tag p">'+esc(it.partName)+'</span><span class="tag">'+esc(it.topic)+' · '+it.n+'</span></div><div class="qt">'+esc(it.q)+'</div><div class="fhint">'+FC_ARROW+'Tap or drag down to flip</div></div>'+
-    '<div class="fface bk">'+back+'</div></div></div></div>'+
-    '<div class="btns"><button class="next" id="fflip" type="button">Flip card</button><button class="soft miss" id="fno" type="button" hidden>✗ Missed it</button><button class="next" id="fyes" type="button" hidden>✓ Got it</button></div>';
-  const fc=$("fc"),fcard=$("fcard"),sOk=fcard.querySelector(".ok"),sNo=fcard.querySelector(".no");let flipped=false,busy=false;
+    (drop?'<div class="fc drop" id="fc" tabindex="0" role="button" aria-expanded="false" aria-controls="dpanel" aria-label="Flashcard. Press Space to show the answer.">'+front+'</div>'+
+          '<div class="dpanel" id="dpanel"><div class="fface bk">'+back+'</div></div>'
+        :'<div class="fc" id="fc" tabindex="0" role="button" aria-label="Flashcard, question side. Press Space to flip."><div class="fc-in">'+front+'<div class="fface bk">'+back+'</div></div></div>')+
+    '</div><div class="btns"><button class="next" id="fflip" type="button">'+(drop?'Show answer':'Flip card')+'</button><button class="soft miss" id="fno" type="button" hidden>✗ Missed it</button><button class="next" id="fyes" type="button" hidden>✓ Got it</button></div>';
+  const fc=$("fc"),fcard=$("fcard"),pan=$("dpanel"),sOk=fcard.querySelector(".ok"),sNo=fcard.querySelector(".no");let shown=false,busy=false;
   const reset=()=>{fcard.style.transform="";sOk.style.opacity=sNo.style.opacity=0};
-  function flip(){if(busy)return;flipped=!flipped;fc.classList.toggle("flip",flipped);fc.classList.toggle("back",flipped);
-    fc.setAttribute("aria-label",flipped?"Flashcard, answer side. Right arrow: got it. Left arrow: missed it.":"Flashcard, question side. Press Space to flip.");
-    $("fflip").hidden=flipped;$("fno").hidden=$("fyes").hidden=!flipped}
-  function judge(ok){if(!flipped||busy)return;busy=true;
+  const full=()=>pan.scrollHeight;
+  function setShown(v){if(busy)return;shown=v;
+    if(drop){pan.style.transition="";pan.style.maxHeight=v?full()+"px":"0px";fc.setAttribute("aria-expanded",String(v));fc.classList.toggle("back",v)}
+    else{fc.classList.toggle("flip",v);fc.classList.toggle("back",v);fc.setAttribute("aria-label",v?"Flashcard, answer side. Right arrow: got it. Left arrow: missed it.":"Flashcard, question side. Press Space to flip.")}
+    $("fflip").hidden=v;$("fno").hidden=$("fyes").hidden=!v}
+  const flip=()=>setShown(!shown);
+  function judge(ok){if(!shown||busy)return;busy=true;
     fcard.style.transition="transform .3s ease-in,opacity .3s ease-in";fcard.style.opacity="0";
     fcard.style.transform="translateX("+(ok?120:-120)+"vw) rotate("+(ok?18:-18)+"deg)";(ok?sOk:sNo).style.opacity=1;
     setTimeout(()=>{mark(it,ok?"right":"wrong");next()},matchMedia("(prefers-reduced-motion:reduce)").matches?0:280)}
   let sx=0,sy=0,dx=0,dy=0,drag=false,pid=null;
-  fc.addEventListener("pointerdown",e=>{if(e.button>0||busy)return;pid=e.pointerId;sx=e.clientX;sy=e.clientY;dx=dy=0;drag=false;fcard.style.transition="none";try{fc.setPointerCapture(pid)}catch(x){}});
+  fc.addEventListener("pointerdown",e=>{if(e.button>0||busy)return;pid=e.pointerId;sx=e.clientX;sy=e.clientY;dx=dy=0;drag=false;fcard.style.transition="none";if(drop)pan.style.transition="none";try{fc.setPointerCapture(pid)}catch(x){}});
   fc.addEventListener("pointermove",e=>{if(e.pointerId!==pid)return;dx=e.clientX-sx;dy=e.clientY-sy;if(!drag&&Math.hypot(dx,dy)<8)return;drag=true;
-    if(!flipped){const y=Math.max(0,dy);fcard.style.transform="translateY("+y*.6+"px) rotateX("+(-Math.min(y,160)/8)+"deg)"}
+    if(!shown){const y=Math.max(0,dy);if(drop)pan.style.maxHeight=Math.min(full(),y*1.6)+"px";else fcard.style.transform="translateY("+y*.6+"px) rotateX("+(-Math.min(y,160)/8)+"deg)"}
+    else if(drop&&Math.abs(dy)>Math.abs(dx)&&dy<0)pan.style.maxHeight=Math.max(0,full()+dy*1.6)+"px";
     else{fcard.style.transform="translate("+dx+"px,"+dy*.15+"px) rotate("+dx/18+"deg)";sOk.style.opacity=Math.max(0,Math.min(1,dx/110));sNo.style.opacity=Math.max(0,Math.min(1,-dx/110))}});
   const up=e=>{if(e.pointerId!==pid)return;pid=null;fcard.style.transition="transform .35s cubic-bezier(.2,.9,.3,1.2)";
-    if(!drag){reset();if(e.type==="pointerup")flip();return}
-    if(!flipped){reset();if(dy>70)flip();return}
-    if(Math.abs(dx)>100)return judge(dx>0);
-    reset();if(dy>90&&Math.abs(dx)<60)flip()};
+    if(!drag){reset();if(drop)setShown(shown);if(e.type==="pointerup")flip();return}
+    if(!shown){reset();setShown(dy>70);return}
+    if(Math.abs(dx)>100&&Math.abs(dx)>Math.abs(dy))return judge(dx>0);
+    reset();
+    if(drop){setShown(!(dy<-70))}else if(dy>90&&Math.abs(dx)<60)flip()};
   fc.addEventListener("pointerup",up);fc.addEventListener("pointercancel",up);
   $("fflip").onclick=flip;$("fyes").onclick=()=>judge(true);$("fno").onclick=()=>judge(false);
-  fcApi={flip,judge,isFlipped:()=>flipped};
+  fcApi={flip,judge,isFlipped:()=>shown};
   if(matchMedia("(hover:hover)").matches)setTimeout(()=>{try{fc.focus({preventScroll:true})}catch(x){}},30)}
 document.addEventListener("keydown",e=>{if(!fcApi||$("quiz").hidden)return;const a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;
   if(e.key===" "||(e.key==="Enter"&&(!a||a.id==="fc"||a===document.body))){e.preventDefault();fcApi.flip()}
