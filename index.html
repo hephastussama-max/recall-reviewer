@@ -106,8 +106,7 @@ select{flex:1 1 200px;min-height:42px;border:1px solid var(--line);border-radius
 .inkbar .adot[aria-pressed="true"]{box-shadow:0 0 0 2.5px var(--ink)}
 .inkbar button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #ink{position:relative}#inkc{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#ink.on #inkc{pointer-events:auto}
-#ink.on button,#ink.on input{position:relative;z-index:3}
+#ink.on #inkc{pointer-events:auto;touch-action:none}
 /* ===== flashcards ===== */
 #qcard.fcm{background:none;border:0;box-shadow:none;padding:0}
 .fcard{position:relative;margin-top:10px;will-change:transform}
@@ -273,7 +272,7 @@ function show(){checked=false;inkClear();st.i=i;save("ms-state",st);drawBar();st
   box.innerHTML=h;const ins=[...box.querySelectorAll(".ins input")];
   ins.forEach((el,k)=>el.addEventListener("keydown",e=>{if(e.key!=="Enter")return;e.preventDefault();if(checked){next();return}if(k<ins.length-1&&it.list)ins[k+1].focus();else check()}));
   $("chk").onclick=()=>check();$("skip").onclick=()=>check(true);
-  setTimeout(()=>{try{ins[0].focus({preventScroll:true})}catch(e){}},30)}
+  if(inkTool==="off")setTimeout(()=>{try{ins[0].focus({preventScroll:true})}catch(e){}},30)}
 function check(reveal){if(checked)return next();checked=true;const it=list[i];const ins=[...document.querySelectorAll("#ins input")];let g,keyHtml;
   if(it.list){const vals=ins.map(x=>x.value).filter(v=>v.trim());const used=new Array(vals.length).fill(false);const hits=it.list.map(item=>{let bi=-1,bs=0;vals.forEach((v,k)=>{if(used[k])return;const s=score1(v,item);if(s>bs){bs=s;bi=k}});if(bs>=.75&&bi>-1){used[bi]=true;return true}return false});
     const n=hits.filter(Boolean).length;g=reveal?"wrong":n===it.list.length?"right":n>=Math.ceil(it.list.length/2)?"close":"wrong";
@@ -301,34 +300,53 @@ function mark(it,g,override){const was=it._r;const r=g==="right";if(r&&!was)righ
   if(!override)streak=r?streak+1:0;else streak++;drawBar();drawTypes();drawOverall()}
 function next(){try{Gil.die()}catch(e){}list[i]&&delete list[i]._r;i++;show();window.scrollTo({top:$("inkbar").offsetTop-70,behavior:"smooth"})}
 /* ---------- pen, highlighter, eraser over the question and answer (as in the PT hub). Ink clears on the next question. ---------- */
-let inkTool="off",inkCol={pen:"brand",hi:"accent"},strokes=[],inkNow=null,inkPid=null,stylus=false;
+let inkTool="off",inkCol={pen:"brand",hi:"accent"},strokes=[],inkNow=null,inkPid=null,stylus=false,tap=null;
 const inkC=$("inkc"),inkX=inkC.getContext("2d");
 const inkSide=()=>{const f=$("fc");return !!(f&&f.classList.contains("flip"))}; /* a flip card has ink on each side */
 function inkDraw(){const d=window.devicePixelRatio||1,side=inkSide();inkX.setTransform(d,0,0,d,0,0);inkX.clearRect(0,0,inkC.width,inkC.height);inkX.lineCap=inkX.lineJoin="round";
-  strokes.filter(s=>s.side===side).forEach(s=>{const p=s.pts.length>1?s.pts:[s.pts[0],{...s.pts[0],x:s.pts[0].x+.01}];inkX.strokeStyle=s.col;
-    if(s.tool==="hi"){inkX.globalAlpha=.4;inkX.lineWidth=20;inkX.beginPath();p.forEach((q,k)=>k?inkX.lineTo(q.x,q.y):inkX.moveTo(q.x,q.y));inkX.stroke();inkX.globalAlpha=1}
-    else for(let k=1;k<p.length;k++){inkX.beginPath();inkX.lineWidth=1.4+(p[k-1].p+p[k].p)*1.7;inkX.moveTo(p[k-1].x,p[k-1].y);inkX.lineTo(p[k].x,p[k].y);inkX.stroke()}})}
-function inkClear(){strokes=[];inkNow=null;inkPid=null;inkDraw()}
+  strokes.filter(s=>s.side===side&&s.pts).forEach(s=>{const p=s.pts.length>1?s.pts:[s.pts[0],{...s.pts[0],x:s.pts[0].x+.01}];inkX.strokeStyle=s.col;
+    for(let k=1;k<p.length;k++){inkX.beginPath();inkX.lineWidth=1.4+(p[k-1].p+p[k].p)*1.7;inkX.moveTo(p[k-1].x,p[k-1].y);inkX.lineTo(p[k].x,p[k].y);inkX.stroke()}})}
+/* highlighter: marks whole words, behind the text, from the first word touched to the current one */
+let hiWords=[],hiOn=[],hiFrom=0;
+function hiWrap(){const w=document.createTreeWalker($("ink"),NodeFilter.SHOW_TEXT,{acceptNode:n=>n.data.trim()&&!n.parentElement.closest("button,.stamp,.fhint,.hw")?1:2}),ns=[];while(w.nextNode())ns.push(w.currentNode);
+  ns.forEach(n=>{const o=document.createElement("span");(n.data.match(/\s*\S+\s*/g)||[]).forEach(t=>{const x=document.createElement("span");x.className="hw";x.textContent=t;o.appendChild(x)});n.replaceWith(o)})}
+function hiSeen(e){const f=$("fc"),face=e.closest(".fface");return !f||!face?true:face.classList.contains("bk")?f.classList.contains("back"):!f.classList.contains("flip")}
+function hiLoad(){hiWrap();hiWords=[...$("ink").querySelectorAll(".hw")].filter(hiSeen).map(el=>({el,r:el.getBoundingClientRect()})).filter(o=>o.r.width)}
+function hiAt(e){let b=-1,bd=1e9;hiWords.forEach(({r},k)=>{const dx=Math.max(r.left-e.clientX,0,e.clientX-r.right),dy=Math.max(r.top-e.clientY,0,e.clientY-r.bottom),d=dx+dy*4;if(d<bd){bd=d;b=k}});return{k:b,d:bd}}
+function hiDraw(){hiOn.forEach(w=>w.style.background="");hiOn=[];strokes.forEach(s=>s.words&&s.words.forEach(w=>{w.style.background="color-mix(in srgb,"+s.col+" 38%,transparent)";hiOn.push(w)}))}
+function hiMove(e){const k=hiAt(e).k;if(k<0)return;inkNow.words=hiWords.slice(Math.min(k,hiFrom),Math.max(k,hiFrom)+1).map(o=>o.el);hiDraw()}
+function hiErase(e){const hit=hiOn.filter(w=>{if(!hiSeen(w))return false;const r=w.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top-2&&e.clientY<=r.bottom+2});if(!hit.length)return;
+  strokes=strokes.filter(s=>!s.words||(s.words=s.words.filter(w=>!hit.includes(w))).length);hiDraw()}
+function inkClear(){strokes=[];inkNow=null;inkPid=null;inkDraw();hiDraw()}
 function inkFit(){const d=window.devicePixelRatio||1,h=$("ink");inkC.width=Math.max(1,Math.round(h.clientWidth*d));inkC.height=Math.max(1,Math.round(h.clientHeight*d));inkDraw()}
 function segDist(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l)):0;return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)}
-function inkErase(p){const side=inkSide(),n=strokes.length;strokes=strokes.filter(s=>{if(s.side!==side)return true;const r=s.tool==="hi"?24:16;return !s.pts.some((q,k)=>segDist(p,s.pts[Math.max(0,k-1)],q)<=r)});if(strokes.length!==n)inkDraw()}
-function inkMode(){const on=inkTool!=="off";$("ink").classList.toggle("on",on);inkC.style.touchAction=stylus?"pan-y pinch-zoom":"none";inkC.style.cursor=inkTool==="erase"?"cell":"crosshair";
+function inkErase(p){const side=inkSide(),n=strokes.length;strokes=strokes.filter(s=>{if(s.side!==side||!s.pts)return true;return !s.pts.some((q,k)=>segDist(p,s.pts[Math.max(0,k-1)],q)<=16)});if(strokes.length!==n)inkDraw()}
+function inkMode(){const on=inkTool!=="off";$("ink").classList.toggle("on",on);inkC.style.cursor=inkTool==="erase"?"cell":"crosshair";
   document.querySelectorAll("#inkbar [data-t]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.t===inkTool)));
   document.querySelectorAll("#inkbar [data-c]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.c===inkCol[inkTool])))}
 const inkPt=e=>{const r=inkC.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top,p:e.pressure>0?e.pressure:.5}};
 inkC.addEventListener("pointerdown",e=>{if(inkTool==="off"||inkPid!==null||e.button>0)return;
-  if(e.pointerType==="pen"&&!stylus){stylus=true;inkMode()}
-  if(e.pointerType==="touch"&&stylus)return; /* with a stylus, fingers scroll */
-  e.preventDefault();inkPid=e.pointerId;try{inkC.setPointerCapture(inkPid)}catch(x){}
-  if(inkTool==="erase")return inkErase(inkPt(e));
-  inkNow={tool:inkTool,side:inkSide(),col:getComputedStyle(document.documentElement).getPropertyValue("--"+inkCol[inkTool]).trim(),pts:[inkPt(e)]};strokes.push(inkNow);inkDraw()});
-inkC.addEventListener("pointermove",e=>{if(e.pointerId!==inkPid)return;e.preventDefault();const c=e.getCoalescedEvents?e.getCoalescedEvents():[];
-  (c.length?c:[e]).forEach(v=>inkTool==="erase"?inkErase(inkPt(v)):inkNow&&inkNow.pts.push(inkPt(v)));if(inkNow)inkDraw()});
-["pointerup","pointercancel"].forEach(n=>inkC.addEventListener(n,e=>{if(e.pointerId===inkPid){inkPid=null;inkNow=null}}));
+  if(e.pointerType==="pen")stylus=true;
+  if(e.pointerType==="touch"&&stylus)return; /* once a stylus is used, ignore the palm */
+  e.preventDefault();inkPid=e.pointerId;tap={x:e.clientX,y:e.clientY};try{inkC.setPointerCapture(inkPid)}catch(x){}
+  if(inkTool==="erase"){inkErase(inkPt(e));hiErase(e);return}
+  const s={side:inkSide(),col:getComputedStyle(document.documentElement).getPropertyValue("--"+inkCol[inkTool]).trim()};
+  if(inkTool==="hi"){hiLoad();const a=hiAt(e);if(a.k<0||a.d>60)return;hiFrom=a.k;inkNow=s;strokes.push(s);hiMove(e);return}
+  s.pts=[inkPt(e)];inkNow=s;strokes.push(s);inkDraw()});
+inkC.addEventListener("pointermove",e=>{if(e.pointerId!==inkPid)return;e.preventDefault();if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>8)tap=null;if(inkTool==="hi"){if(inkNow)hiMove(e);return}const c=e.getCoalescedEvents?e.getCoalescedEvents():[];
+  (c.length?c:[e]).forEach(v=>inkTool==="erase"?(inkErase(inkPt(v)),hiErase(v)):inkNow&&inkNow.pts.push(inkPt(v)));if(inkNow)inkDraw()});
+["pointerup","pointercancel"].forEach(n=>inkC.addEventListener(n,e=>{if(e.pointerId!==inkPid)return;const s=inkNow;inkPid=null;inkNow=null;
+  /* the writing layer covers the whole card, so a plain tap on a button or answer box is passed through to it */
+  const t=tap&&n==="pointerup"&&document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest("#ink button,#ink input")).find(Boolean);tap=null;if(!t)return;
+  if(s){strokes=strokes.filter(x=>x!==s);inkDraw();hiDraw()}
+  if(t.tagName==="INPUT")t.focus();else t.click()}));
+/* iPhone and stylus browsers can still scroll on touch events, so block those too while writing */
+["touchstart","touchmove"].forEach(n=>inkC.addEventListener(n,e=>{if(inkTool!=="off"&&e.cancelable)e.preventDefault()},{passive:false}));
 $("inkbar").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(document.activeElement&&document.activeElement.tagName==="INPUT")document.activeElement.blur(); /* close the phone keyboard */
   if(b.dataset.t)inkTool=b.dataset.t;
   else if(b.dataset.c){if(!inkCol[inkTool])inkTool="pen";inkCol[inkTool]=b.dataset.c}
-  else if(b.id==="inkU"){const side=inkSide();for(let k=strokes.length-1;k>=0;k--)if(strokes[k].side===side){strokes.splice(k,1);break}inkDraw()}
+  else if(b.id==="inkU"){const side=inkSide();for(let k=strokes.length-1;k>=0;k--)if(strokes[k].side===side){strokes.splice(k,1);break}inkDraw();hiDraw()}
   else inkClear();
   inkMode()});
 new ResizeObserver(inkFit).observe($("ink"));inkMode();
