@@ -99,6 +99,15 @@ select{flex:1 1 200px;min-height:42px;border:1px solid var(--line);border-radius
 .slay{border:0;border-radius:999px;padding:7px 12px;font:800 12px inherit;cursor:pointer;background:var(--tint2);color:var(--ink)}
 .hint{font-size:12px;color:var(--muted);text-align:center;margin-top:12px}
 @media (max-width:480px){h1{font-size:28px}.qt{font-size:17.5px}}
+/* ===== pen & highlighter ===== */
+.inkbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px}
+.inkbar .gbtn{min-height:38px;padding:8px 13px;font-family:inherit;font-weight:800;font-size:12.5px}
+.inkbar .adot{width:30px;height:30px;margin:0 3px;border-radius:50%;border:3px solid var(--panel);box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}
+.inkbar .adot[aria-pressed="true"]{box-shadow:0 0 0 2.5px var(--ink)}
+.inkbar button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#ink{position:relative}#inkc{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#ink.on #inkc{pointer-events:auto}
+#ink.on button,#ink.on input{position:relative;z-index:3}
 /* ===== flashcards ===== */
 #qcard.fcm{background:none;border:0;box-shadow:none;padding:0}
 .fcard{position:relative;margin-top:10px;will-change:transform}
@@ -153,8 +162,9 @@ select{flex:1 1 200px;min-height:42px;border:1px solid var(--line);border-radius
       </div>
       <div class="prog"><div class="pl"><span>This round</span><b id="barP">0%</b></div><div class="bar alt" id="barW" role="progressbar" aria-label="This round" aria-valuemin="0" aria-valuemax="100"><i id="barI"></i></div></div>
     </div>
-    <div class="card" id="qcard"></div>
-    <div class="card" id="rcard" hidden></div>
+    <div class="inkbar" id="inkbar" role="toolbar" aria-label="Write on the card"><button type="button" class="gbtn" data-t="off">Scroll</button><button type="button" class="gbtn" data-t="pen">Pen</button><button type="button" class="gbtn" data-t="hi">Highlighter</button><button type="button" class="gbtn" data-t="erase">Eraser</button><button type="button" class="adot" data-c="brand" style="background:var(--brand)" aria-label="Main color" title="Main color"></button><button type="button" class="adot" data-c="accent" style="background:var(--accent)" aria-label="Accent color" title="Accent color"></button><button type="button" class="adot" data-c="ink" style="background:var(--ink)" aria-label="Ink" title="Ink"></button><button type="button" class="gbtn" id="inkU">Undo</button><button type="button" class="gbtn" id="inkX">Clear</button></div>
+    <div id="ink"><div class="card" id="qcard"></div>
+    <div class="card" id="rcard" hidden></div><canvas id="inkc" aria-hidden="true"></canvas></div>
     <p class="hint" id="qhint">Type your answer, then press Enter or Check. Small spelling mistakes are fine. Too strict? Tap "Count it as correct".</p>
   </div>
   <div id="moina" hidden><iframe id="mframe" title="MOINA Mastery muscle drill"></iframe></div>
@@ -247,7 +257,7 @@ function start(keepPos){save("ms-state",st);ITEMS.forEach(x=>delete x._r);
   if(st.shuf)shuffle(list);i=keepPos?Math.min(st.i||0,list.length):0;rightCount=0;streak=0;
   $("curName").textContent=st.topic||"All sections";$("missed").checked=!!st.missed;$("shuf").checked=!!st.shuf;$("mode").value=fcMode();drawTypes();drawOverall();show()}
 function drawBar(){setBar("barW","barI","barP",list.length?100*i/list.length:0);$("left").textContent=Math.max(0,list.length-i);$("score").textContent=rightCount;$("streak").textContent=streak}
-function show(){checked=false;st.i=i;save("ms-state",st);drawBar();stopGuide();gWords=[];try{Gil.abort();Gil.watch()}catch(e){}
+function show(){checked=false;inkClear();st.i=i;save("ms-state",st);drawBar();stopGuide();gWords=[];try{Gil.abort();Gil.watch()}catch(e){}
   const box=$("qcard"),rc=$("rcard");rc.hidden=true;rc.innerHTML="";box.classList.remove("fcm");fcApi=null;
   $("qhint").textContent=fcMode()==="flip"?"Tap the card, drag it down or press Space to flip. Then swipe right (Got it) or left (Missed it), or use the buttons or arrow keys.":fcMode()==="drop"?"Drag the card down (or tap it, or press Space) to pull the answer down. Drag it back up to hide it. Then swipe right (Got it) or left (Missed it).":"Type your answer, then press Enter or Check. Small spelling mistakes are fine. Too strict? Tap \"Count it as correct\".";
   if(!list.length){box.innerHTML='<div class="empty">'+(st.missed?"No missed questions here. Nice work!":"No questions match.")+'</div>';return}
@@ -289,7 +299,39 @@ function check(reveal){if(checked)return next();checked=true;const it=list[i];co
   setTimeout(()=>{try{$("nx").focus({preventScroll:true})}catch(e){}},30)}
 function mark(it,g,override){const was=it._r;const r=g==="right";if(r&&!was)rightCount++;if(!r&&was)rightCount--;it._r=r;prog[it.id]=r?1:0;save("ms-prog",prog);
   if(!override)streak=r?streak+1:0;else streak++;drawBar();drawTypes();drawOverall()}
-function next(){try{Gil.die()}catch(e){}list[i]&&delete list[i]._r;i++;show();window.scrollTo({top:$("qcard").offsetTop-70,behavior:"smooth"})}
+function next(){try{Gil.die()}catch(e){}list[i]&&delete list[i]._r;i++;show();window.scrollTo({top:$("inkbar").offsetTop-70,behavior:"smooth"})}
+/* ---------- pen, highlighter, eraser over the question and answer (as in the PT hub). Ink clears on the next question. ---------- */
+let inkTool="off",inkCol={pen:"brand",hi:"accent"},strokes=[],inkNow=null,inkPid=null,stylus=false;
+const inkC=$("inkc"),inkX=inkC.getContext("2d");
+const inkSide=()=>{const f=$("fc");return !!(f&&f.classList.contains("flip"))}; /* a flip card has ink on each side */
+function inkDraw(){const d=window.devicePixelRatio||1,side=inkSide();inkX.setTransform(d,0,0,d,0,0);inkX.clearRect(0,0,inkC.width,inkC.height);inkX.lineCap=inkX.lineJoin="round";
+  strokes.filter(s=>s.side===side).forEach(s=>{const p=s.pts.length>1?s.pts:[s.pts[0],{...s.pts[0],x:s.pts[0].x+.01}];inkX.strokeStyle=s.col;
+    if(s.tool==="hi"){inkX.globalAlpha=.4;inkX.lineWidth=20;inkX.beginPath();p.forEach((q,k)=>k?inkX.lineTo(q.x,q.y):inkX.moveTo(q.x,q.y));inkX.stroke();inkX.globalAlpha=1}
+    else for(let k=1;k<p.length;k++){inkX.beginPath();inkX.lineWidth=1.4+(p[k-1].p+p[k].p)*1.7;inkX.moveTo(p[k-1].x,p[k-1].y);inkX.lineTo(p[k].x,p[k].y);inkX.stroke()}})}
+function inkClear(){strokes=[];inkNow=null;inkPid=null;inkDraw()}
+function inkFit(){const d=window.devicePixelRatio||1,h=$("ink");inkC.width=Math.max(1,Math.round(h.clientWidth*d));inkC.height=Math.max(1,Math.round(h.clientHeight*d));inkDraw()}
+function segDist(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l)):0;return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)}
+function inkErase(p){const side=inkSide(),n=strokes.length;strokes=strokes.filter(s=>{if(s.side!==side)return true;const r=s.tool==="hi"?24:16;return !s.pts.some((q,k)=>segDist(p,s.pts[Math.max(0,k-1)],q)<=r)});if(strokes.length!==n)inkDraw()}
+function inkMode(){const on=inkTool!=="off";$("ink").classList.toggle("on",on);inkC.style.touchAction=stylus?"pan-y pinch-zoom":"none";inkC.style.cursor=inkTool==="erase"?"cell":"crosshair";
+  document.querySelectorAll("#inkbar [data-t]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.t===inkTool)));
+  document.querySelectorAll("#inkbar [data-c]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.c===inkCol[inkTool])))}
+const inkPt=e=>{const r=inkC.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top,p:e.pressure>0?e.pressure:.5}};
+inkC.addEventListener("pointerdown",e=>{if(inkTool==="off"||inkPid!==null||e.button>0)return;
+  if(e.pointerType==="pen"&&!stylus){stylus=true;inkMode()}
+  if(e.pointerType==="touch"&&stylus)return; /* with a stylus, fingers scroll */
+  e.preventDefault();inkPid=e.pointerId;try{inkC.setPointerCapture(inkPid)}catch(x){}
+  if(inkTool==="erase")return inkErase(inkPt(e));
+  inkNow={tool:inkTool,side:inkSide(),col:getComputedStyle(document.documentElement).getPropertyValue("--"+inkCol[inkTool]).trim(),pts:[inkPt(e)]};strokes.push(inkNow);inkDraw()});
+inkC.addEventListener("pointermove",e=>{if(e.pointerId!==inkPid)return;e.preventDefault();const c=e.getCoalescedEvents?e.getCoalescedEvents():[];
+  (c.length?c:[e]).forEach(v=>inkTool==="erase"?inkErase(inkPt(v)):inkNow&&inkNow.pts.push(inkPt(v)));if(inkNow)inkDraw()});
+["pointerup","pointercancel"].forEach(n=>inkC.addEventListener(n,e=>{if(e.pointerId===inkPid){inkPid=null;inkNow=null}}));
+$("inkbar").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.t)inkTool=b.dataset.t;
+  else if(b.dataset.c){if(!inkCol[inkTool])inkTool="pen";inkCol[inkTool]=b.dataset.c}
+  else if(b.id==="inkU"){const side=inkSide();for(let k=strokes.length-1;k>=0;k--)if(strokes[k].side===side){strokes.splice(k,1);break}inkDraw()}
+  else inkClear();
+  inkMode()});
+new ResizeObserver(inkFit).observe($("ink"));inkMode();
 $("crumb").onclick=()=>{if(st.view!=="subj")go("subj")};
 $("chg").onclick=()=>go("home");
 $("topic").onchange=e=>{st.part=e.target.value;start()};
@@ -321,7 +363,7 @@ function fcRender(it){const box=$("qcard");box.classList.add("fcm");const drop=f
   function setShown(v){if(busy)return;shown=v;
     if(drop){pan.style.transition="";pan.style.maxHeight=v?full()+"px":"0px";fc.setAttribute("aria-expanded",String(v));fc.classList.toggle("back",v)}
     else{fc.classList.toggle("flip",v);fc.classList.toggle("back",v);fc.setAttribute("aria-label",v?"Flashcard, answer side. Right arrow: got it. Left arrow: missed it.":"Flashcard, question side. Press Space to flip.")}
-    $("fflip").hidden=v;$("fno").hidden=$("fyes").hidden=!v}
+    $("fflip").hidden=v;$("fno").hidden=$("fyes").hidden=!v;inkDraw()}
   const flip=()=>setShown(!shown);
   function judge(ok){if(!shown||busy)return;busy=true;
     fcard.style.transition="transform .3s ease-in,opacity .3s ease-in";fcard.style.opacity="0";
@@ -344,6 +386,7 @@ function fcRender(it){const box=$("qcard");box.classList.add("fcm");const drop=f
   fcApi={flip,judge,isFlipped:()=>shown};
   if(matchMedia("(hover:hover)").matches)setTimeout(()=>{try{fc.focus({preventScroll:true})}catch(x){}},30)}
 document.addEventListener("keydown",e=>{if(!fcApi||$("quiz").hidden)return;const a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;
+  if(e.key===" "&&a&&a.tagName==="BUTTON")return;
   if(e.key===" "||(e.key==="Enter"&&(!a||a.id==="fc"||a===document.body))){e.preventDefault();fcApi.flip()}
   else if(e.key==="ArrowRight"&&fcApi.isFlipped()){e.preventDefault();fcApi.judge(true)}
   else if(e.key==="ArrowLeft"&&fcApi.isFlipped()){e.preventDefault();fcApi.judge(false)}});
