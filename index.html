@@ -29,7 +29,7 @@ h1{margin:6px 0 2px;font-size:34px;line-height:1.02;font-weight:900;letter-spaci
 .opt2 .ic{flex:0 0 50px;height:50px;border-radius:15px;display:grid;place-items:center;font-weight:900;font-size:17px;color:#fff;background:var(--brand);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 16px -10px rgba(0,0,0,.5)}
 .opt2 .tx{flex:1;min-width:0}.opt2 .tx b{display:block;font-size:16.5px;line-height:1.25}.opt2 .tx span{display:block;font-size:12.5px;color:var(--muted);line-height:1.35;margin-top:2px}
 .opt2 .pc{flex:0 0 auto;text-align:right;font-size:11.5px;color:var(--muted);font-weight:700;line-height:1.3}.opt2 .pc b{display:block;font-size:19px;color:var(--brand)}
-.mini{height:6px;border-radius:6px;background:var(--tint1);overflow:hidden;margin-top:8px}.mini i{display:block;height:100%;background:linear-gradient(90deg,var(--good),color-mix(in srgb,var(--good) 60%,#9be15d));border-radius:6px}
+.mini{height:9px;border-radius:999px;background:var(--tint1);overflow:hidden;margin-top:8px}.mini i{display:block;height:100%;background:linear-gradient(90deg,var(--good),color-mix(in srgb,var(--good) 60%,#9be15d));border-radius:6px}
 .opt2.soon{opacity:.55;cursor:default}
 .cur{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .cur b{font-size:16px}
@@ -40,8 +40,16 @@ select{flex:1 1 200px;min-height:42px;border:1px solid var(--line);border-radius
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
 .stat{background:color-mix(in srgb,var(--brand) 6%,var(--panel));border:1px solid var(--line);border-radius:14px;padding:8px;text-align:center}
 .stat b{display:block;font-size:20px;line-height:1.1;color:var(--brand)}.stat span{font-size:11px;color:var(--muted);font-weight:700}
-.bar{height:8px;border-radius:8px;background:var(--tint1);overflow:hidden;margin:12px 0 0}
-.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--brand),var(--accent));border-radius:8px;transition:width .35s}
+.prog{margin:0 0 14px}.card .prog{margin:14px 0 0}
+.prog .pl{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:6px}
+.prog .pl b{font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
+.bar{position:relative;height:14px;border-radius:999px;overflow:hidden;background:linear-gradient(180deg,color-mix(in srgb,var(--brand) 12%,#e9ecf5),color-mix(in srgb,var(--brand) 6%,#f6f7fb));box-shadow:inset 0 2px 4px rgba(20,10,60,.14)}
+.bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:999px;overflow:hidden;background:linear-gradient(90deg,var(--good),color-mix(in srgb,var(--good) 45%,var(--accent)) 70%,var(--accent));box-shadow:inset 0 1px 0 rgba(255,255,255,.45);transition:width .9s cubic-bezier(.3,1.2,.4,1)}
+.bar.alt i{background:linear-gradient(90deg,var(--brand),color-mix(in srgb,var(--brand) 50%,#7aa8ff))}
+.bar i::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(255,255,255,.22) 0 8px,transparent 8px 16px);background-size:32px 100%}
+.bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-120%);animation:shine 1.6s ease-in-out 1 both}
+@keyframes shine{0%,60%{transform:translateX(-120%);opacity:1}99%{transform:translateX(120%);opacity:1}100%{transform:translateX(120%);opacity:0}}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}.bar i::after{animation:none}}
 #qcard{margin-top:12px;position:relative}
 .qhead{font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .qhead em{font-style:normal;color:var(--brand)}
@@ -124,9 +132,9 @@ select{flex:1 1 200px;min-height:42px;border:1px solid var(--line);border-radius
 <main>
   <div class="top">
     <div><button class="crumb" id="crumb" type="button"></button><h1 id="ttl">Recall Question</h1></div>
-    <div class="pct" id="pctBox"><b id="ovPct">0%</b><span id="ovTxt"></span></div>
   </div>
   <p class="sub" id="sub"></p>
+  <div class="prog" id="pctBox"><div class="pl"><span id="ovTxt"></span><b id="ovPct">0%</b></div><div class="bar" id="ovBar" role="progressbar" aria-label="Overall progress" aria-valuemin="0" aria-valuemax="100"><i id="ovI"></i></div></div>
   <div id="subj" class="list"></div>
   <div id="home" class="list"></div>
   <div id="quiz" hidden>
@@ -143,7 +151,7 @@ select{flex:1 1 200px;min-height:42px;border:1px solid var(--line);border-radius
         <div class="stat"><b id="score">0</b><span>Right this round</span></div>
         <div class="stat"><b id="streak">0</b><span>Streak</span></div>
       </div>
-      <div class="bar"><i id="barI"></i></div>
+      <div class="prog"><div class="pl"><span>This round</span><b id="barP">0%</b></div><div class="bar alt" id="barW" role="progressbar" aria-label="This round" aria-valuemin="0" aria-valuemax="100"><i id="barI"></i></div></div>
     </div>
     <div class="card" id="qcard"></div>
     <div class="card" id="rcard" hidden></div>
@@ -224,20 +232,21 @@ function drawHome(){const box=$("home");box.innerHTML="";const all=countFor("all
   ["",...TOPICS()].forEach((t,k)=>{const c=countFor("all",t);const ks=["id","en","re"].map(x=>[x,countFor(x,t).t]).filter(x=>x[1]).map(x=>x[1]+" "+PN[x[0]].toLowerCase());
     const b=card(t?String(k):"★",t?"var(--brand)":"var(--accent)",t||"All sections",t?ks.join(" · "):"Every question from this subject",c);b.onclick=()=>{st.topic=t;st.part="all";go("quiz",true)};box.appendChild(b)})}
 function drawTypes(){const sel=$("topic");sel.innerHTML="";PARTS.forEach(p=>{const c=countFor(p.k,st.topic);if(!c.t)return;const x=document.createElement("option");x.value=p.k;x.textContent=p.n+" ("+c.r+"/"+c.t+")";sel.appendChild(x)});sel.value=st.part||"all"}
-function drawOverall(){const xs=ITEMS.filter(it=>it.subj===st.subj),r=xs.filter(it=>prog[it.id]===1).length;$("ovPct").textContent=(xs.length?Math.round(100*r/xs.length):0)+"%";$("ovTxt").textContent=r+" of "+xs.length+" correct"}
+function setBar(w,f,t,p){$(f).style.width=p+"%";$(t).textContent=Math.round(p)+"%";$(w).setAttribute("aria-valuenow",Math.round(p))}
+function drawOverall(){const xs=ITEMS.filter(it=>st.view==="subj"||it.subj===st.subj),r=xs.filter(it=>prog[it.id]===1).length;setBar("ovBar","ovI","ovPct",xs.length?100*r/xs.length:0);$("ovTxt").textContent="Overall progress · "+r.toLocaleString()+" of "+xs.length.toLocaleString()+" correct"}
 function gilOff(){stopGuide();try{Gil.abort();Gil.stopWatch()}catch(e){}}
 function go(v,fresh){if(v!=="quiz")gilOff();st.view=v;save("ms-state",st);
   $("subj").hidden=v!=="subj";$("home").hidden=v!=="home";$("quiz").hidden=v!=="quiz";$("moina").hidden=v!=="moina";
-  if(v==="moina"){$("ttl").textContent="MOINA Mastery";$("crumb").textContent="‹ All subjects";$("crumb").disabled=false;$("sub").textContent="";$("pctBox").style.visibility="hidden";openMoina();window.scrollTo({top:0});return}
+  if(v==="moina"){$("ttl").textContent="MOINA Mastery";$("crumb").textContent="‹ All subjects";$("crumb").disabled=false;$("sub").textContent="";$("pctBox").hidden=true;openMoina();window.scrollTo({top:0});return}
   const top=v==="subj";$("ttl").textContent=top?"Recall Question":DATA[st.subj].name;$("crumb").textContent=top?"PTRP review":"‹ All subjects";$("crumb").disabled=top;
-  $("sub").textContent=top?"Choose a subject.":v==="home"?"Choose a section of the handout to start.":"";$("pctBox").style.visibility=top?"hidden":"visible";
-  if(top)drawSubj();else{drawOverall();if(v==="home")drawHome();else start(!fresh)}window.scrollTo({top:0})}
+  $("sub").textContent=top?"Choose a subject.":v==="home"?"Choose a section of the handout to start.":"";$("pctBox").hidden=false;
+  drawOverall();if(top)drawSubj();else{if(v==="home")drawHome();else start(!fresh)}window.scrollTo({top:0})}
 function shuffle(a){for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}return a}
 function start(keepPos){save("ms-state",st);ITEMS.forEach(x=>delete x._r);
   list=ITEMS.filter(it=>it.subj===st.subj&&(st.part==="all"||it.part===st.part)&&(!st.topic||it.topic===st.topic)&&(!st.missed||prog[it.id]!==1));
   if(st.shuf)shuffle(list);i=keepPos?Math.min(st.i||0,list.length):0;rightCount=0;streak=0;
   $("curName").textContent=st.topic||"All sections";$("missed").checked=!!st.missed;$("shuf").checked=!!st.shuf;$("mode").value=fcMode();drawTypes();drawOverall();show()}
-function drawBar(){$("barI").style.width=(list.length?100*i/list.length:0)+"%";$("left").textContent=Math.max(0,list.length-i);$("score").textContent=rightCount;$("streak").textContent=streak}
+function drawBar(){setBar("barW","barI","barP",list.length?100*i/list.length:0);$("left").textContent=Math.max(0,list.length-i);$("score").textContent=rightCount;$("streak").textContent=streak}
 function show(){checked=false;st.i=i;save("ms-state",st);drawBar();stopGuide();gWords=[];try{Gil.abort();Gil.watch()}catch(e){}
   const box=$("qcard"),rc=$("rcard");rc.hidden=true;rc.innerHTML="";box.classList.remove("fcm");fcApi=null;
   $("qhint").textContent=fcMode()==="flip"?"Tap the card, drag it down or press Space to flip. Then swipe right (Got it) or left (Missed it), or use the buttons or arrow keys.":fcMode()==="drop"?"Drag the card down (or tap it, or press Space) to pull the answer down. Drag it back up to hide it. Then swipe right (Got it) or left (Missed it).":"Type your answer, then press Enter or Check. Small spelling mistakes are fine. Too strict? Tap \"Count it as correct\".";
