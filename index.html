@@ -81,6 +81,17 @@ select{flex:1 1 200px;min-height:42px;border:1px solid var(--line);border-radius
 #rcard{margin-top:12px}
 .modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:10px;background:var(--tint1);padding:4px;border-radius:14px}
 #focus{grid-template-columns:1fr 1fr;margin:0 0 14px}#focus[hidden]{display:none}
+/* ===== BR & PB APPLICATION tab ===== */
+#focus [data-f="ap"]{grid-column:1/-1}@media (min-width:620px){#focus{grid-template-columns:1fr 1fr 1.5fr}#focus [data-f="ap"]{grid-column:auto}}
+.qt.ap{font-size:16.5px;font-weight:700;overflow-wrap:anywhere}.also{margin-top:6px;font-size:12px;font-weight:700;color:var(--muted)}
+.apim{display:block;max-width:100%;max-height:420px;margin:10px 0 14px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.ch{display:flex;gap:10px;align-items:flex-start;width:100%;min-height:50px;padding:13px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);font-family:inherit;font-size:15.5px;font-weight:600;line-height:1.4;text-align:left;cursor:pointer;overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent}
+.ch b{flex:0 0 20px;font-weight:900;color:var(--brand)}.ch span{flex:1;min-width:0}.ch:hover{border-color:var(--brand)}.ch:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.ch:disabled{cursor:default;border-color:var(--line)}.ch.ok,.ch.no{border-width:2px}.ch.ok::after,.ch.no::after{font-weight:900}
+.ch.ok:disabled{border-color:var(--good);background:color-mix(in srgb,var(--good) 9%,var(--panel))}.ch.ok::after{content:"✓";color:var(--good)}
+.ch.no:disabled{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 7%,var(--panel))}.ch.no::after{content:"✗";color:var(--bad)}
+.aps{margin:10px 0 0;padding-left:26px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}.aps li{margin-top:5px}
+.pl .front.ap{touch-action:pan-y}
 .modes button{border:0;border-radius:11px;min-height:40px;background:transparent;color:var(--brand);font-weight:800;font-size:13.5px;font-family:inherit;cursor:pointer}
 .modes button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:0 4px 12px -6px rgba(14,60,80,.5)}
 .stage{perspective:1400px;margin-top:4px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
@@ -160,7 +171,7 @@ select{flex:1 1 200px;min-height:42px;border:1px solid var(--line);border-radius
   </div>
   <p class="sub" id="sub"></p>
   <div class="prog" id="pctBox"><div class="pl"><span id="ovTxt"></span><b id="ovPct">0%</b></div><div class="bar" id="ovBar" role="progressbar" aria-label="Overall progress" aria-valuemin="0" aria-valuemax="100"><i id="ovI"></i></div></div>
-  <div class="modes" id="focus" role="group" aria-label="Which questions to study"><button type="button" data-f="1">★ Important</button><button type="button" data-f="0">All questions</button></div>
+  <div class="modes" id="focus" role="group" aria-label="Which questions to study"><button type="button" data-f="1">★ Important</button><button type="button" data-f="0">All questions</button><button type="button" data-f="ap">BR &amp; PB APPLICATION</button></div>
   <div id="subj" class="list"></div>
   <div id="home" class="list"></div>
   <div id="quiz" hidden>
@@ -221,7 +232,8 @@ let prog=load("ms-prog2",null);if(!prog){prog={};const o=load("ms-prog",{}),at={
   Object.keys(o).forEach(k=>{const m=/^(.+)-(\d+)-(\d+)$/.exec(k),id=k.includes("#")?by[k]:m&&(at[m[1]]||[])[((MOVED[m[1]]||[])[m[2]]||[])[m[3]-1]-1];if(id&&prog[id]!==1)prog[id]=o[k]});save("ms-prog2",prog)}
 let st=load("ms-state",{subj:0,part:"all",topic:"",missed:false,shuf:false});if(!DATA[st.subj])st.subj=0;
 if(st.imp===undefined)st.imp=true;
-const inFocus=it=>!st.imp||it.hy;
+let AP=null; /* book questions, once loaded */
+const pool=()=>st.ap?AP||[]:ITEMS,inFocus=it=>st.ap||!st.imp||it.hy;
 const TOPICS=()=>DATA[st.subj]?DATA[st.subj].topics.map(t=>t.name):[];
 let list=[],i=0,checked=false,rightCount=0,streak=0;
 
@@ -250,13 +262,37 @@ function buildCtl(ctl){const est=document.createElement("span");est.textContent=
   btn.addEventListener("click",()=>{guideOn=!guideOn;paint();if(guideOn){try{Gil.summon(ctl,{greet:true})}catch(e){console.error(e);startGuide()}}else{stopGuide();try{Gil.dismiss(ctl)}catch(e){console.error(e)}}});
   ctl.append(est,grp)}
 
+/* ---------- BR & PB APPLICATION: Book Review and Past Book questions, sorted by hand under the same subjects and sections.
+   They live in brpb.js and load the first time the tab is opened, so the page itself stays small. ---------- */
+const AP_N={"rheumatology":174,"agingandgeriatri":74,"pharmacologyinpt":170,"abnormalpsychiat":92,"bonebonedisorder":143,"peripheralvascul":134,"amputation":65,"orthosis":111,"prosthesis":78,"humangrowthandde":87,"pediatricconditi":214,"hivaidsandcancer":144,"kinesiology":125,"headneckandtmj":128,"backandspineanat":64,"backandspinecond":191,"headneckbackands":95,"upperextremityi":158,"upperextremityii":189,"upperextremitysp":49,"ueorthocondition":266,"lowerextremity1":148,"lowerextremity2":115,"lowerextremity3":122,"lowerextremitysp":110,"leorthocondition":329,"gaitanalysis":118,"researchmethodol":121,"organizationadmi":408,"assistivedevices":163,"examinationandas":162,"fundamentalsofth":134,"softtissueinjuri":93,"approachestoneur":99,"electrotherapyi":306,"electrotherapyii":139,"physicalagents":107,"generalphysiolog":72,"sportsphysiology":74,"renalsystemphysi":52,"integumentarysys":86,"burnwoundassessm":144,"endocrinephysiol":92,"bloodphysiology":47,"digestivesystemp":125,"cardiovascularan":49,"cardiaccondition":190,"respiratorysyste":47,"pulmonaryconditi":216},AP_V="267554c0",AP_SITE="https://hephastussama-max.github.io/recall-reviewer/";
+const APARTS=[{k:"all",n:"All book questions"},{k:"br",n:"Book Review"},{k:"pb",n:"Past Book"}];PN.br="Book Review";PN.pb="Past Book";
+const modeKey=()=>DATA[st.subj].slug+(st.ap?"~ap":""),apBook=(k,id)=>PN[k.slice(0,2)]+" "+k.slice(3)+" · "+id;
+window.BRPB=d=>{AP=[];DATA.forEach((S,si)=>S.topics.forEach(t=>((d[S.slug]||{})[t.name]||[]).forEach(([k,id,q,o,a,r,also,im],n)=>AP.push({id:k+":"+id,subj:si,part:k.slice(0,2),partName:apBook(k,id),topic:t.name,n:n+1,q,o,key:a,a:"ABCDEFGHIJ"[a]+". "+o[a],why:r,also:(also||[]).map(x=>apBook(...x.split(" "))).join(", "),im}))))};
+let apState="";
+function apLoad(){if(apState==="wait")return;apState="wait";const f="brpb.js?v="+AP_V,tries=[location.protocol==="file:"?"recall-reviewer/brpb.js":f,AP_SITE+f];
+  const done=s=>{apState=s;if(st.ap&&(st.view==="subj"||st.view==="home"))go(st.view)};
+  const step=()=>{const src=tries.shift();if(!src)return done("fail");const s=document.createElement("script");s.src=src;s.onload=()=>AP?done(""):step();s.onerror=step;document.head.appendChild(s)};step()}
+function apWait(box){if(!st.ap||AP)return false;const bad=apState==="fail";
+  box.innerHTML='<div class="card empty" role="status">'+(bad?'The book questions could not load. Connect to the internet and try again. After the first time they also open offline.<div class="btns" style="justify-content:center"><button class="next" type="button" id="apTry" style="flex:0 1 220px">Try again</button></div>':'Loading the book questions… The first time takes a few seconds.')+'</div>';
+  if(bad)$("apTry").onclick=()=>{apState="";go(st.view)};else apLoad();return true}
+const apPic=it=>it.im?'<img class="apim" alt="Picture for this question" src="'+it.im+'">':'';
+function showPick(it){const box=$("qcard");
+  box.innerHTML='<div class="qhead">Question <em>'+(i+1)+'</em> / '+list.length+'</div><div style="margin-top:8px"><span class="tag p">'+esc(it.partName)+'</span><span class="tag">'+esc(it.topic)+' · '+it.n+'</span></div>'+(it.also?'<div class="also">Also in '+esc(it.also)+'</div>':'')+'<div class="qt ap">'+esc(it.q)+'</div>'+apPic(it)
+    +'<div class="ins" id="ins">'+it.o.map((x,k)=>'<button type="button" class="ch"><b>'+"ABCDEFGHIJ"[k]+'</b><span>'+esc(x)+'</span></button>').join("")+'</div><div id="out"></div><div class="btns" id="acts"><button class="soft" id="skip" type="button">Show answer</button></div>';
+  box.querySelectorAll(".ch").forEach((b,k)=>b.onclick=()=>pick(it,k));$("skip").onclick=()=>pick(it,-1)}
+function pick(it,k){if(checked)return;checked=true;const right=k===it.key;
+  document.querySelectorAll("#ins .ch").forEach((b,n)=>{b.disabled=true;if(n===it.key)b.classList.add("ok");else if(n===k)b.classList.add("no")});
+  $("out").innerHTML='<div class="res '+(right?"right":"wrong")+'" id="res" role="status"><div class="verdict">'+(right?"Correct!":k<0?"Here's the answer.":"Not yet.")+'</div><div class="key">'+esc(it.a)+'</div></div>';
+  $("acts").innerHTML='<button class="next" id="nx" type="button">Next question</button>';$("nx").onclick=next;rationale(it);mark(it,right?"right":"wrong");
+  setTimeout(()=>{try{$("nx").focus({preventScroll:true})}catch(e){}},30)}
+
 /* ---------- views ---------- */
-function countFor(part,topic,si){if(si===undefined)si=st.subj;const xs=ITEMS.filter(it=>it.subj===si&&inFocus(it)&&(part==="all"||it.part===part)&&(!topic||it.topic===topic));return{t:xs.length,r:xs.filter(it=>prog[it.id]===1).length}}
+function countFor(part,topic,si){if(si===undefined)si=st.subj;const xs=pool().filter(it=>it.subj===si&&inFocus(it)&&(part==="all"||it.part===part)&&(!topic||it.topic===topic));return{t:xs.length,r:xs.filter(it=>prog[it.id]===1).length}}
 const COLORS=["#0e7490","#be123c","#4f8ff0","#ff8a5c","#15803d","#f5a524","#38bdf8","#8b5cf6","#10b981","#f97316","#5fb3a8","#7c83f0"];
 function card(ic,col,title,desc,c){const pct=c&&c.t?Math.round(100*c.r/c.t):0;const b=document.createElement("button");b.type="button";b.className="opt2";
   b.innerHTML='<span class="ic" style="background:'+col+'">'+esc(ic)+'</span><span class="tx"><b>'+esc(title)+'</b><span>'+esc(desc)+'</span>'+(c?'<span class="mini"><i style="width:'+pct+'%"></i></span>':'')+'</span>'+(c?'<span class="pc"><b>'+c.t+'</b>questions<br>'+c.r+' right</span>':'');return b}
-function drawSubj(){const box=$("subj");box.innerHTML="";let g=null;DATA.forEach((S,si)=>{if(S.group!==g){g=S.group;const h=document.createElement("div");h.className="grp";h.textContent=g;box.appendChild(h)}const b=card(S.abbr,COLORS[si%COLORS.length],S.name,S.topics.filter(t=>countFor("all",t.name,si).t).length+" sections",countFor("all","",si));b.onclick=()=>{st.subj=si;st.topic="";st.part="all";go("home")};box.appendChild(b)});
-  const h=document.createElement("div");h.className="grp";h.textContent="Anatomy";box.appendChild(h);
+function drawSubj(){const box=$("subj");box.innerHTML="";if(apWait(box))return;let g=null;DATA.forEach((S,si)=>{if(st.ap&&!AP_N[S.slug])return;if(S.group!==g){g=S.group;const h=document.createElement("div");h.className="grp";h.textContent=g;box.appendChild(h)}const b=card(S.abbr,COLORS[si%COLORS.length],S.name,S.topics.filter(t=>countFor("all",t.name,si).t).length+" sections",countFor("all","",si));b.onclick=()=>{st.subj=si;st.topic="";st.part="all";go("home")};box.appendChild(b)});
+  if(st.ap)return;const h=document.createElement("div");h.className="grp";h.textContent="Anatomy";box.appendChild(h);
   const mc=moinaCount(),mb=card("MO","#7c3aed","MOINA Mastery","Muscles: origin, insertion, nerve and action",mc);
   mb.querySelector(".pc").innerHTML="<b>"+mc.t+"</b>muscles<br>"+mc.r+" mastered";mb.onclick=()=>go("moina");box.appendChild(mb)}
 const MOINA_TOTAL=102;
@@ -266,19 +302,20 @@ function fitFrame(){const f=$("mframe");try{const d=f.contentDocument;f.style.he
 function openMoina(){const f=$("mframe");if(mLoaded){fitFrame();return}mLoaded=true;
   f.onload=()=>{syncFramePal();try{const w=f.contentWindow;w.scrollTo=()=>window.scrollTo({top:0});new ResizeObserver(fitFrame).observe(w.document.body)}catch(e){}fitFrame()};
   f.srcdoc=MOINA_HTML}
-function drawHome(){const box=$("home");box.innerHTML="";const all=countFor("all","");
-  ["",...TOPICS()].forEach((t,k)=>{const c=countFor("all",t);if(!c.t)return;const ks=["id","en","re"].map(x=>[x,countFor(x,t).t]).filter(x=>x[1]).map(x=>x[1]+" "+PN[x[0]].toLowerCase());
-    const b=card(t?String(k):"★",t?"var(--brand)":"var(--accent)",t||"All sections",t?ks.join(" · "):(st.imp?"Every important question from this subject":"Every question from this subject"),c);b.onclick=()=>{st.topic=t;st.part="all";go("quiz",true)};const w=document.createElement("div");w.className="rwrap";w.append(b,resetBtn(t));box.appendChild(w)})}
-function resetBtn(t){const ids=ITEMS.filter(it=>it.subj===st.subj&&inFocus(it)&&(!t||it.topic===t)&&it.id in prog).map(it=>it.id),name=t||"all sections",r=document.createElement("button");let timer;
+function drawHome(){const box=$("home");box.innerHTML="";if(apWait(box))return;if(!countFor("all","").t)box.innerHTML='<div class="empty">No questions here yet.</div>';
+  ["",...TOPICS()].forEach((t,k)=>{const c=countFor("all",t);if(!c.t)return;const ks=(st.ap?["br","pb"]:["id","en","re"]).map(x=>[x,countFor(x,t).t]).filter(x=>x[1]).map(x=>x[1]+" "+PN[x[0]].toLowerCase());
+    const b=card(t?String(k):"★",t?"var(--brand)":"var(--accent)",t||"All sections",t?ks.join(" · "):(st.ap?"Every book question that fits this subject":st.imp?"Every important question from this subject":"Every question from this subject"),c);b.onclick=()=>{st.topic=t;st.part="all";go("quiz",true)};const w=document.createElement("div");w.className="rwrap";w.append(b,resetBtn(t));box.appendChild(w)})}
+function resetBtn(t){const ids=pool().filter(it=>it.subj===st.subj&&inFocus(it)&&(!t||it.topic===t)&&it.id in prog).map(it=>it.id),name=t||"all sections",r=document.createElement("button");let timer;
   r.type="button";r.className="rst";r.disabled=!ids.length;
   const ask=on=>{r.classList.toggle("sure",on);r.textContent=on?"Sure?":"↺ Reset";r.setAttribute("aria-label",on?"Tap again to erase your scores for "+name:"Reset scores for "+name)};ask(false);
   r.onclick=()=>{clearTimeout(timer);if(!r.classList.contains("sure")){ask(true);timer=setTimeout(()=>ask(false),3000);return}ids.forEach(id=>delete prog[id]);save("ms-prog2",prog);drawHome();drawOverall()};return r}
-function drawTypes(){const sel=$("topic");sel.innerHTML="";PARTS.forEach(p=>{const c=countFor(p.k,st.topic);if(!c.t)return;const x=document.createElement("option");x.value=p.k;x.textContent=p.n+" ("+c.r+"/"+c.t+")";sel.appendChild(x)});sel.value=st.part||"all"}
+function drawTypes(){const sel=$("topic");sel.innerHTML="";(st.ap?APARTS:PARTS).forEach(p=>{const c=countFor(p.k,st.topic);if(!c.t)return;const x=document.createElement("option");x.value=p.k;x.textContent=p.n+" ("+c.r+"/"+c.t+")";sel.appendChild(x)});sel.value=st.part||"all"}
 function setBar(w,f,t,p){$(f).style.width=p+"%";$(t).textContent=Math.round(p)+"%";$(w).setAttribute("aria-valuenow",Math.round(p))}
-function drawOverall(){const xs=ITEMS.filter(it=>(st.view==="subj"||it.subj===st.subj)&&inFocus(it)),r=xs.filter(it=>prog[it.id]===1).length;setBar("ovBar","ovI","ovPct",xs.length?100*r/xs.length:0);$("ovTxt").textContent="Overall progress · "+r.toLocaleString()+" of "+xs.length.toLocaleString()+" correct"}
+function drawOverall(){const xs=pool().filter(it=>(st.view==="subj"||it.subj===st.subj)&&inFocus(it)),r=xs.filter(it=>prog[it.id]===1).length;setBar("ovBar","ovI","ovPct",xs.length?100*r/xs.length:0);$("ovTxt").textContent="Overall progress · "+r.toLocaleString()+" of "+xs.length.toLocaleString()+" correct"}
 const NUM=n=>n.toLocaleString("en-US");
-function drawFocus(){document.querySelectorAll("#focus button").forEach(b=>{const imp=b.dataset.f==="1";b.setAttribute("aria-pressed",String(imp===!!st.imp));const n=ITEMS.filter(it=>(st.view==="subj"||it.subj===st.subj)&&(!imp||it.hy)).length;b.textContent=(imp?"★ Important":"All questions")+" · "+NUM(n)})}
-document.querySelectorAll("#focus button").forEach(b=>b.onclick=()=>{const v=b.dataset.f==="1";if(v===!!st.imp)return;st.imp=v;st.i=0;save("ms-state",st);drawFocus();drawOverall();if(st.view==="subj")drawSubj();else drawHome()});
+function drawFocus(){const top=st.view==="subj",now=st.ap?"ap":st.imp?"1":"0";document.querySelectorAll("#focus button").forEach(b=>{const f=b.dataset.f;b.setAttribute("aria-pressed",String(f===now));
+  const n=f==="ap"?(top?Object.values(AP_N).reduce((s,x)=>s+x,0):AP_N[DATA[st.subj].slug]||0):ITEMS.filter(it=>(top||it.subj===st.subj)&&(f==="0"||it.hy)).length;b.textContent={ap:"BR & PB APPLICATION",1:"★ Important",0:"All questions"}[f]+" · "+NUM(n)})}
+document.querySelectorAll("#focus button").forEach(b=>b.onclick=()=>{const f=b.dataset.f,ap=f==="ap";if(ap?st.ap:!st.ap&&(f==="1")===!!st.imp)return;st.ap=ap;if(!ap)st.imp=f==="1";st.i=0;save("ms-state",st);drawFocus();drawOverall();if(st.view==="subj")drawSubj();else drawHome()});
 function gilOff(){stopGuide();try{Gil.abort();Gil.stopWatch()}catch(e){}}
 function go(v,fresh){if(v!=="quiz")gilOff();st.view=v;save("ms-state",st);
   drawFocus();$("focus").hidden=v==="quiz"||v==="moina";$("subj").hidden=v!=="subj";$("home").hidden=v!=="home";$("quiz").hidden=v!=="quiz";$("moina").hidden=v!=="moina";
@@ -287,10 +324,10 @@ function go(v,fresh){if(v!=="quiz")gilOff();st.view=v;save("ms-state",st);
   $("sub").textContent=top?"Choose a subject.":v==="home"?"Choose a section of the handout to start.":"";$("pctBox").hidden=false;
   drawOverall();if(top)drawSubj();else{if(v==="home")drawHome();else start(!fresh)}window.scrollTo({top:0})}
 function shuffle(a){for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}return a}
-function start(keepPos){if(st.part!=="all"&&!countFor(st.part,st.topic).t)st.part="all";save("ms-state",st);ITEMS.forEach(x=>{delete x._r;delete x._rq});st.mode=(st.modeBy||{})[DATA[st.subj].slug]||"type";drawModes();
-  list=ITEMS.filter(it=>it.subj===st.subj&&inFocus(it)&&(st.part==="all"||it.part===st.part)&&(!st.topic||it.topic===st.topic)&&(!st.missed||prog[it.id]!==1));
+function start(keepPos){if(st.part!=="all"&&!countFor(st.part,st.topic).t)st.part="all";save("ms-state",st);pool().forEach(x=>{delete x._r;delete x._rq});st.mode=(st.modeBy||{})[modeKey()]||"type";drawModes();
+  list=pool().filter(it=>it.subj===st.subj&&inFocus(it)&&(st.part==="all"||it.part===st.part)&&(!st.topic||it.topic===st.topic)&&(!st.missed||prog[it.id]!==1));
   if(st.shuf)shuffle(list);i=keepPos?Math.min(st.i||0,list.length):0;rightCount=0;streak=0;
-  $("curName").textContent=st.topic||"All sections";$("missed").checked=!!st.missed;$("imp").checked=!!st.imp;$("shuf").checked=!!st.shuf;drawTypes();drawOverall();show()}
+  $("curName").textContent=st.topic||"All sections";$("missed").checked=!!st.missed;$("imp").checked=!!st.imp;$("imp").parentElement.hidden=!!st.ap;$("shuf").checked=!!st.shuf;drawTypes();drawOverall();show()}
 function drawBar(){setBar("barW","barI","barP",list.length?100*i/list.length:0);$("left").textContent=Math.max(0,list.length-i);$("score").textContent=rightCount;$("streak").textContent=streak}
 function show(){checked=false;inkClear();st.i=i;save("ms-state",st);drawBar();stopGuide();gWords=[];try{Gil.abort();Gil.watch()}catch(e){}
   const box=$("qcard"),rc=$("rcard");rc.hidden=true;rc.innerHTML="";
@@ -300,6 +337,7 @@ function show(){checked=false;inkClear();st.i=i;save("ms-state",st);drawBar();st
     $("again").onclick=()=>{st.missed=false;start()};$("redo").onclick=()=>{st.missed=true;start()};$("barI").style.width="100%";return}
   const it=list[i];
   if(st.mode&&st.mode!=="type")return showCard(it);
+  if(it.o)return showPick(it);
   let h='<div class="qhead">Question <em>'+(i+1)+'</em> / '+list.length+'</div><div style="margin-top:8px"><span class="tag p">'+esc(it.partName)+'</span><span class="tag">'+esc(it.topic)+' · '+it.n+'</span>'+(it.hy&&!st.imp?'<span class="tag">★ Important</span>':'')+'</div><div class="qt">'+esc(it.q)+'</div><div class="ins" id="ins">';
   if(it.list)it.list.forEach((_,k)=>{h+='<input type="text" data-k="'+k+'" placeholder="Item '+(k+1)+' of '+it.list.length+'" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Item '+(k+1)+'">'});
   else h+='<input type="text" data-k="0" placeholder="Type your answer" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer">';
@@ -327,7 +365,7 @@ function check(reveal){if(checked)return next();checked=true;const it=list[i];co
 function rationale(it){
   const rc=$("rcard");rc.innerHTML="";gWords=[];
   const ctl=document.createElement("div");ctl.className="ctl";const tools=document.createElement("div");tools.className="atools";
-  const w=document.createElement("div");w.className="ex w";w.innerHTML="<b>Rationale</b>";const ws=document.createElement("span");addWords(ws,it.why||it.a);w.appendChild(ws);
+  const w=document.createElement("div");w.className="ex w";w.innerHTML="<b>Rationale</b>";const ws=document.createElement("span");if(it.o){ws.textContent=it.why||"The book gives no explanation for this one.";ws.style.whiteSpace="pre-line"}else addWords(ws,it.why||it.a);w.appendChild(ws);
   rc.append(ctl,tools,w);
   if(it.mn){const m=document.createElement("div");m.className="ex m";m.innerHTML="<b>Mnemonic</b><span>"+esc(it.mn)+"</span>";rc.appendChild(m)}
   if(it.clue){const c=document.createElement("div");c.className="ex c";c.innerHTML="<b>Next-time clue</b><span>"+esc(it.clue)+"</span>";rc.appendChild(c)}
@@ -338,19 +376,19 @@ const HINTS={type:'Type your answer, then press Enter or Check. Small spelling m
  flip:'Tap the card (or press Space) to flip it. Then mark whether you knew it. Keys: → knew it, ← missed it.',
  swipe:'Tap the card to see the answer, then swipe right if you knew it or left if you missed it. Missed cards come back at the end of the round.',
  pull:'Pull the card down (or press ↓) to reveal the answer, then mark whether you knew it.'};
-function drawModes(){const m=st.mode||"type";document.querySelectorAll("#modes button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===m));$("mhint").textContent=HINTS[m]}
-document.querySelectorAll("#modes button").forEach(b=>b.onclick=()=>{if(st.mode===b.dataset.m)return;st.mode=b.dataset.m;(st.modeBy=st.modeBy||{})[DATA[st.subj].slug]=st.mode;save("ms-state",st);drawModes();show()});
+function drawModes(){const m=st.mode||"type";document.querySelectorAll("#modes button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===m));$("mhint").textContent=st.ap&&m==="type"?"Tap the answer you think is right.":HINTS[m];document.querySelector('#modes [data-m="type"]').textContent=st.ap?"Choose":"Type it"}
+document.querySelectorAll("#modes button").forEach(b=>b.onclick=()=>{if(st.mode===b.dataset.m)return;st.mode=b.dataset.m;(st.modeBy=st.modeBy||{})[modeKey()]=st.mode;save("ms-state",st);drawModes();show()});
 let cardState=null;
 function backHtml(it){return '<div class="lab">Answer</div>'+(it.list?'<ul>'+it.list.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>':'<div class="ak">'+esc(it.a)+'</div>')+(it.note?'<div class="note" style="margin-top:8px">Note: '+esc(it.note)+'</div>':'')}
-function frontHtml(it,tap){return '<div class="lab">'+esc(it.partName)+' · '+esc(it.topic)+' · '+it.n+(it.hy&&!st.imp?' · ★':'')+'</div><div class="qt" style="margin-bottom:0">'+esc(it.q)+'</div>'+(it.list?'<div style="margin-top:6px;font-size:13px;color:var(--muted);font-weight:700">'+it.list.length+' items</div>':'')+'<div class="tap">'+tap+'</div>'}
+function frontHtml(it,tap){return '<div class="lab">'+esc(it.partName)+' · '+esc(it.topic)+' · '+it.n+(it.hy&&!st.imp?' · ★':'')+'</div><div class="qt'+(it.o?' ap':'')+'" style="margin-bottom:0">'+esc(it.q)+'</div>'+(it.o?apPic(it)+'<ol class="aps" type="A">'+it.o.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ol>':'')+(it.list?'<div style="margin-top:6px;font-size:13px;color:var(--muted);font-weight:700">'+it.list.length+' items</div>':'')+'<div class="tap">'+tap+'</div>'}
 function sizeFc(fc){const f=fc.querySelectorAll(".face");let h=240;f.forEach(x=>{x.style.position="relative";h=Math.max(h,x.scrollHeight);x.style.position=""});fc.style.height=h+"px"}
 function showCard(it){const box=$("qcard"),m=st.mode;cardState={it,revealed:false,graded:false};
   let h='<div class="qhead">Card <em>'+(i+1)+'</em> / '+list.length+'</div>';
-  if(m==="pull"){h+='<div class="pl" id="pl"><div class="front" id="plf">'+frontHtml(it,'')+'<div class="grip" id="grip"><i></i>Pull down to reveal</div></div><div class="ans">'+backHtml(it)+'</div></div>'}
+  if(m==="pull"){h+='<div class="pl" id="pl"><div class="front'+(it.o?' ap':'')+'" id="plf">'+frontHtml(it,'')+'<div class="grip" id="grip"><i></i>Pull down to reveal</div></div><div class="ans">'+backHtml(it)+'</div></div>'}
   else{h+='<div class="stage'+(m==="swipe"?' swp':'')+'" id="stg">'+(m==="swipe"?'<div class="swl ok" id="slok">KNEW IT</div><div class="swl no" id="slno">MISSED</div>':'')+'<div class="fc" id="fc"><div class="face front">'+frontHtml(it,m==="swipe"?'Tap to see the answer':'Tap to flip')+'</div><div class="face back">'+backHtml(it)+'<div class="tap">'+(m==="swipe"?'Swipe → knew it · ← missed it':'Tap to flip back')+'</div></div></div></div>'}
   h+='<div class="grade"><button class="rv" id="rv" type="button">'+(m==="flip"?"Flip card":"Show answer")+'</button><button class="gm" id="gm" type="button" disabled>✗ Missed it</button><button class="gk" id="gk" type="button" disabled>✓ Knew it</button></div>';
   box.innerHTML=h;$("rv").onclick=()=>m==="pull"?cardState.open():$("fc").click();$("gm").onclick=()=>gradeCard(false);$("gk").onclick=()=>gradeCard(true);
-  if(m==="pull")initPull();else{const fc=$("fc");sizeFc(fc);fc.addEventListener("click",()=>{if(cardState.dragged){cardState.dragged=false;return}if(m==="flip"||!cardState.revealed){fc.classList.toggle("flipped");reveal();inkDraw()}});if(m==="swipe")initSwipe()}}
+  if(m==="pull")initPull();else{const fc=$("fc");sizeFc(fc);fc.querySelectorAll("img").forEach(x=>x.onload=()=>sizeFc(fc));fc.addEventListener("click",()=>{if(cardState.dragged){cardState.dragged=false;return}if(m==="flip"||!cardState.revealed){fc.classList.toggle("flipped");reveal();inkDraw()}});if(m==="swipe")initSwipe()}}
 function reveal(){if(!cardState||cardState.revealed)return;cardState.revealed=true;if(st.mode!=="flip")$("rv").hidden=true;$("gm").disabled=false;$("gk").disabled=false;rationale(cardState.it)}
 function gradeCard(knew){const c=cardState;if(!c||!c.revealed||c.graded)return;c.graded=true;const it=c.it;mark(it,knew?"right":"wrong");
   if(!knew&&st.mode==="swipe"&&!it._rq){it._rq=1;list.push(it)}
@@ -393,7 +431,7 @@ function inkDraw(){const d=window.devicePixelRatio||1,side=inkSide();inkX.setTra
     for(let k=1;k<p.length;k++){inkX.beginPath();inkX.lineWidth=1.4+(p[k-1].p+p[k].p)*1.7;inkX.moveTo(p[k-1].x,p[k-1].y);inkX.lineTo(p[k].x,p[k].y);inkX.stroke()}})}
 /* highlighter: marks whole words, behind the text, from the first word touched to the current one */
 let hiWords=[],hiOn=[],hiFrom=0;
-function hiWrap(){const w=document.createTreeWalker($("ink"),NodeFilter.SHOW_TEXT,{acceptNode:n=>n.data.trim()&&!n.parentElement.closest("button,.swl,.tap,.grip,.hw")?1:2}),ns=[];while(w.nextNode())ns.push(w.currentNode);
+function hiWrap(){const w=document.createTreeWalker($("ink"),NodeFilter.SHOW_TEXT,{acceptNode:n=>n.data.trim()&&!n.parentElement.closest("button:not(.ch),.swl,.tap,.grip,.hw")?1:2}),ns=[];while(w.nextNode())ns.push(w.currentNode);
   ns.forEach(n=>{const o=document.createElement("span");(n.data.match(/\s*\S+\s*/g)||[]).forEach(t=>{const x=document.createElement("span");x.className="hw";x.textContent=t;o.appendChild(x)});n.replaceWith(o)})}
 function hiSeen(e){const a=e.closest(".pl .ans");if(a)return $("pl").classList.contains("open");const face=e.closest(".face");return !face||face.classList.contains("back")===inkSide()}
 function hiLoad(){hiWrap();hiWords=[...$("ink").querySelectorAll(".hw")].filter(hiSeen).map(el=>({el,r:el.getBoundingClientRect()})).filter(o=>o.r.width)}
