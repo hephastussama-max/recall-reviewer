@@ -162,9 +162,232 @@ select{flex:1 1 200px;min-height:42px;border:1px solid var(--line);border-radius
 .grade .rv{flex:1 1 100%;background:linear-gradient(135deg,var(--accent),#ffb347);color:#2a1a00}
 /* ===== Gil (from the original reviewers) ===== */
 .ctl,#slaybtn{display:none!important}
+/* ===== login screen, same as the Book Review & Past Book site ===== */
+html.lg-on,html.lg-on body{overflow:hidden}html.lg-on body>main{visibility:hidden}
+#lg{--ink:#06222a;--cream:#effaf8;--soft:rgba(239,250,248,.68);--peach:#ffb48f;--pink:#2ec4b6;--aqua:#7dd3fc;--glass:rgba(6,44,52,.55);--field:rgba(255,243,230,.08);--edge:rgba(255,243,230,.16);
+  position:fixed;inset:0;z-index:9000;overflow-y:auto;color-scheme:dark;background:var(--ink);color:var(--cream);font:16px/1.4 "DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;transition:opacity .45s ease}
+#lg.out{opacity:0;pointer-events:none}
+#lg canvas{position:fixed;inset:0;width:100%;height:100%;display:block}#lg #lg-fx{pointer-events:none;z-index:5}
+#lg .mid{position:relative;min-height:100%;display:flex;align-items:center;justify-content:center;padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom))}
+#lg .box{position:relative;width:100%;max-width:360px;padding:34px 28px 26px;border-radius:28px;background:linear-gradient(var(--glass),var(--glass)) padding-box,linear-gradient(140deg,rgba(255,178,122,.9),rgba(46,196,182,.5) 45%,rgba(107,231,255,.8)) border-box;border:1.5px solid transparent;-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);box-shadow:0 30px 80px rgba(8,2,30,.6),0 0 90px rgba(46,196,182,.18);animation:lgBob 7s ease-in-out infinite}
+#lg .box:focus-within{animation:none}
+#lg .logo{width:56px;height:56px;margin:0 auto 14px;display:block}#lg .logo .ring{transform-origin:28px 28px;animation:lgSpin 14s linear infinite}
+#lg h1{margin:0;text-align:center;font:italic 500 28px/1.15 "Fraunces",Georgia,serif;letter-spacing:-.01em;text-transform:none;color:inherit}
+#lg .sub{margin:8px 0 26px;text-align:center;color:var(--soft);font-size:14px}
+#lg .field{position:relative;display:block;margin-bottom:14px}
+#lg .field svg{position:absolute;left:16px;top:50%;width:17px;height:17px;margin-top:-8.5px;fill:var(--soft);transition:fill .2s}
+#lg .field input{width:100%;font:inherit;font-size:16px;color:var(--cream);background:var(--field);border:1px solid var(--edge);border-radius:999px;padding:14px 46px 14px 44px;transition:border-color .2s,box-shadow .2s,background .2s}
+#lg .field input::placeholder{color:var(--soft);opacity:1}
+#lg .field input:focus{outline:0;border-color:var(--peach);background:rgba(255,243,230,.12);box-shadow:0 0 0 4px rgba(255,178,122,.18),0 0 24px rgba(46,196,182,.25)}
+#lg .field:focus-within svg{fill:var(--peach)}
+#lg .eye{position:absolute;right:6px;top:50%;margin-top:-18px;width:36px;height:36px;display:grid;place-items:center;background:none;border:0;border-radius:50%;cursor:pointer;padding:0}
+#lg .eye svg{position:static;margin:0;width:18px;height:18px;fill:var(--soft)}#lg .eye:hover svg{fill:var(--cream)}
+#lg .rem{display:flex;align-items:center;gap:8px;margin:4px 6px 22px;font-size:13.5px;color:var(--soft);cursor:pointer}#lg .rem input{accent-color:var(--pink);width:16px;height:16px;margin:0}
+#lg .in{position:relative;overflow:hidden;width:100%;font:inherit;font-weight:700;font-size:16px;color:#062a2a;border:0;border-radius:999px;padding:15px;cursor:pointer;background:linear-gradient(100deg,var(--peach),var(--pink));box-shadow:0 10px 30px rgba(46,196,182,.4);transition:transform .2s,box-shadow .2s}
+#lg .in::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);transform:translateX(-120%)}
+#lg .in:hover{transform:translateY(-2px);box-shadow:0 14px 38px rgba(46,196,182,.55)}#lg .in:hover::after{transform:translateX(120%);transition:transform .7s}#lg .in:active{transform:none}
+#lg .in:focus-visible,#lg .eye:focus-visible,#lg .rem input:focus-visible{outline:3px solid var(--aqua);outline-offset:3px}
+#lg-msg{min-height:20px;margin:14px 0 0;text-align:center;font-size:13px;color:var(--peach)}
+#lg.light{--ink:#eefaf7;--cream:#0b3138;--soft:rgba(11,49,56,.68);--glass:rgba(255,255,255,.68);--field:rgba(11,49,56,.06);--edge:rgba(11,49,56,.2);color-scheme:light}
+#lg.light #lg-bg{filter:invert(1) hue-rotate(180deg) saturate(.75) brightness(1.08)}#lg.light .field input:focus{background:rgba(11,49,56,.1)}#lg.light #lg-msg{color:#b04a00}#lg.light .box{box-shadow:0 24px 60px rgba(60,30,120,.22)}
+#lg .boom{animation:lgBoom .25s cubic-bezier(.4,0,1,1) forwards}#lg .pop{animation:lgPop .3s cubic-bezier(.22,1,.36,1) both}#lg .shake{animation:lgShake .4s}
+@keyframes lgBob{50%{transform:translateY(-3px)}}@keyframes lgSpin{to{transform:rotate(360deg)}}@keyframes lgBoom{to{transform:translateY(-10px);opacity:0}}@keyframes lgPop{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}@keyframes lgShake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+/* opening intro */
+#boot{position:fixed;inset:0;z-index:9998;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#06222a;color:#ffe9d6;font:600 15px system-ui,sans-serif;transition:opacity .5s ease,transform .5s ease,filter .5s ease}
+#boot.gone{opacity:0;pointer-events:none;transform:scale(1.08);filter:blur(6px)}#boot.light{background:#eefaf7;color:#0b3138}
+#boot .bt-glow{position:absolute;inset:-20%;background:radial-gradient(circle at 50% 46%,rgba(46,196,182,.42),rgba(125,211,252,.14) 30%,transparent 58%);animation:btGlow 2.4s ease-in-out infinite alternate}
+#boot .bt-logo{position:relative;width:96px;height:96px;filter:drop-shadow(0 0 18px rgba(46,196,182,.75));animation:btLogo .9s cubic-bezier(.2,1.3,.4,1) both}#boot .bt-ring{transform-origin:28px 28px;animation:lgSpin 3s linear infinite}
+#boot .bt-title{position:relative;font:italic 900 30px/1.1 "Fraunces",Georgia,serif;background:linear-gradient(100deg,#c8fff4 0%,#2ec4b6 40%,#ffb48f 70%,#c8fff4 100%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:btUp .7s .25s cubic-bezier(.2,.9,.3,1) both,btShine 2.2s linear infinite}
+#boot .bt-sub{position:relative;font-size:13px;opacity:.7;animation:btUp .7s .4s cubic-bezier(.2,.9,.3,1) both}
+#boot .bt-bar{position:relative;width:160px;height:3px;border-radius:3px;background:rgba(46,196,182,.18);overflow:hidden;margin-top:6px;animation:btUp .7s .5s both}#boot .bt-bar i{position:absolute;top:0;bottom:0;width:40%;border-radius:3px;background:linear-gradient(90deg,transparent,#2ec4b6,#7dd3fc,transparent);animation:btSweep 1.2s ease-in-out infinite}
+@keyframes btLogo{0%{opacity:0;transform:scale(.4) rotate(-20deg)}100%{opacity:1;transform:none}}@keyframes btUp{0%{opacity:0;transform:translateY(14px)}100%{transform:none}}@keyframes btShine{to{background-position:-200% 0}}@keyframes btSweep{0%{left:-40%}100%{left:100%}}@keyframes btGlow{0%{opacity:.75;transform:scale(.96)}100%{opacity:1;transform:scale(1.05)}}
+@media (prefers-reduced-motion:reduce){#boot *,#lg .box,#lg .ring,#lg .boom,#lg .pop,#lg .shake{animation:none!important}#boot.gone{transform:none;filter:none}}
+#lgOut{min-height:36px}#lgOut:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 </style>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:ital,wght@1,500;1,900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 </head>
 <body>
+<div id="boot"><div class="bt-glow"></div><svg class="bt-logo" viewBox="0 0 56 56" aria-hidden="true"><defs><linearGradient id="btg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c8fff4"/><stop offset=".6" stop-color="#2ec4b6"/><stop offset="1" stop-color="#0e7490"/></linearGradient></defs><g class="bt-ring"><ellipse cx="28" cy="28" rx="26" ry="9" fill="none" stroke="#6be7ff" stroke-width="2" transform="rotate(-25 28 28)" opacity=".85"/><circle cx="52" cy="17" r="2.6" fill="#fff3e6"/></g><rect x="22" y="9" width="12" height="8" rx="4" fill="url(#btg)"/><rect x="21" y="19" width="14" height="8" rx="4" fill="url(#btg)"/><rect x="22" y="29" width="13" height="8" rx="4" fill="url(#btg)"/><rect x="24" y="39" width="11" height="8" rx="4" fill="url(#btg)"/></svg><div class="bt-title">Future PTRPs</div><div class="bt-sub">Loading your reviewer…</div><div class="bt-bar"><i></i></div></div>
+<div id="lg" role="dialog" aria-modal="true" aria-labelledby="lg-t"><canvas id="lg-bg" aria-hidden="true"></canvas><div class="mid"><div class="box" id="lg-box">
+  <svg class="logo" viewBox="0 0 56 56" aria-hidden="true"><defs><linearGradient id="lgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c8fff4"/><stop offset=".6" stop-color="#2ec4b6"/><stop offset="1" stop-color="#0e7490"/></linearGradient></defs><g class="ring"><ellipse cx="28" cy="28" rx="26" ry="9" fill="none" stroke="#6be7ff" stroke-width="2" transform="rotate(-25 28 28)" opacity=".85"/><circle cx="52" cy="17" r="2.6" fill="#fff3e6"/></g><rect x="22" y="9" width="12" height="8" rx="4" fill="url(#lgg)"/><rect x="21" y="19" width="14" height="8" rx="4" fill="url(#lgg)"/><rect x="22" y="29" width="13" height="8" rx="4" fill="url(#lgg)"/><rect x="24" y="39" width="11" height="8" rx="4" fill="url(#lgg)"/></svg>
+  <h1 id="lg-t">Ready for today’s session?</h1><p class="sub">Let’s get that PTRP</p>
+  <form id="lg-f" novalidate>
+    <label class="field"><svg viewBox="0 0 16 16"><circle cx="8" cy="4.6" r="3.4"/><path d="M1.5 15c0-3.8 2.8-5.7 6.5-5.7s6.5 1.9 6.5 5.7z"/></svg><input id="lg-u" placeholder="Sino ka yot?" type="email" inputmode="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Sino ka yot?"></label>
+    <label class="field"><svg viewBox="0 0 16 16"><path d="M4 7V5a4 4 0 018 0v2h1v8H3V7zm2 0h4V5a2 2 0 00-4 0z"/></svg><input id="lg-p" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password"><button type="button" class="eye" id="lg-eye" aria-label="Show password"><svg viewBox="0 0 16 16"><path d="M8 3C4.5 3 1.8 5.4 .8 8c1 2.6 3.7 5 7.2 5s6.2-2.4 7.2-5C14.2 5.4 11.5 3 8 3zm0 8a3 3 0 110-6 3 3 0 010 6zm0-4.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3z"/></svg></button></label>
+    <label class="rem"><input type="checkbox" id="lg-rem" checked> Remember me</label>
+    <button class="in" type="submit">Log in</button><p id="lg-msg" role="status"></p>
+  </form></div></div><canvas id="lg-fx" aria-hidden="true"></canvas></div>
+<script>
+/* ===== Login, same as the Book Review & Past Book site. Both sites share the "pt-who" sign-in, so logging in or out on one counts on the other.
+   Only emails that contain one of the NAMES can log in. The names and the password are kept as codes, not readable text. To add someone, run lgCode("name") in the browser console, put the result in NAMES,
+   and widen NAME_MIN / NAME_MAX if the name is shorter or longer than those.
+   PASS_K must match the other site's password, so change it here whenever the password changes there: run lgPass("new password"). ===== */
+(function(){
+var NAMES=["160oyy8f4d1","1r0wo3d0muf","1nu6p70ju67","dqjqdyroeb"],NAME_MIN=5,NAME_MAX=8,PASS_K=-215284935,MEM_DAYS=30,
+ SHEET='https://script.google.com/macros/s/AKfycbz0GBDQR3ewWMBcI0PTUy-g41JetJU9NiSN-brchQHqD1j-eZVSDD3qC2sr8mYmbjI/exec';
+function code(s){s=s.trim().toLowerCase();var a=0xdeadbeef^7,b=0x41c6ce57^7;for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
+  a=Math.imul(a^a>>>16,2246822507)^Math.imul(b^b>>>13,3266489909);b=Math.imul(b^b>>>16,2246822507)^Math.imul(a^a>>>13,3266489909);return(4294967296*(2097151&b)+(a>>>0)).toString(36)}
+function passKey(s){var h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h}
+window.lgCode=code;window.lgPass=passKey;
+function isMail(v){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())}
+/* it must be an email, and one of the names must be somewhere before the @ */
+function allowed(v){if(!isMail(v))return false;v=v.trim().toLowerCase().split('@')[0];
+  for(var i=0;i<v.length&&i<80;i++)for(var n=NAME_MIN;n<=NAME_MAX&&i+n<=v.length;n++)if(NAMES.indexOf(code(v.substr(i,n)))>-1)return true;return false}
+function ls(){try{return window.localStorage}catch(e){return null}}
+function saved(){try{var r=JSON.parse(ls().getItem('pt-who')||'null');if(r&&r.e&&r.k===PASS_K&&Date.now()-r.t<MEM_DAYS*864e5&&allowed(r.e))return r.e}catch(e){}return ''}
+function keep(e,on){try{if(on)ls().setItem('pt-who',JSON.stringify({e:e,t:Date.now(),k:PASS_K}));else ls().removeItem('pt-who')}catch(x){}}
+/* login log: goes to the same Google Sheet as the other site; the "site" column tells them apart */
+function track(e,detail){try{var d=JSON.stringify({email:e,event:'login',detail:detail||'',site:location.host+location.pathname,device:navigator.userAgent.slice(0,160)});
+  if(navigator.sendBeacon)navigator.sendBeacon(SHEET,new Blob([d],{type:'text/plain'}));else fetch(SHEET,{method:'POST',mode:'no-cors',body:d}).catch(function(){})}catch(x){}}
+var root=document.documentElement,el=function(i){return document.getElementById('lg-'+i)},lg=document.getElementById('lg'),box=el('box'),un=el('u'),p=el('p'),msg=el('msg'),busy=false,open=true;
+try{if(ls().getItem('dm-theme')==='light'){lg.classList.add('light');document.getElementById('boot').classList.add('light')}}catch(e){}
+root.classList.add('lg-on');
+var c=document.getElementById('lg-bg'),x=c.getContext('2d'),W,H,D,u;
+var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+var fs=1,GS={};var stars=[],sparks=[],trail=[],shoot=null,shootAt=2,mx=0,my=0,sx=0,sy=0;
+function resize(){
+  D=Math.min(devicePixelRatio||1,1.5);W=innerWidth;H=innerHeight;u=Math.min(W,H*1.6);
+  c.width=W*D;c.height=H*D;x.setTransform(D,0,0,D,0,0);
+  stars=[];var n=Math.round(W*H/4200);
+  for(var i=0;i<n;i++){var z=Math.random();stars.push({x:Math.random()*W,y:Math.random()*H,z:z,r:z*1.5+.3,p:Math.random()*6.28,k:Math.random()*1.4+.4,
+    c:Math.random()<.2?(Math.random()<.5?'#6be7ff':'#ffb27a'):'#fff3e6'})}
+}
+addEventListener('resize',resize);resize();
+addEventListener('pointermove',function(e){mx=e.clientX/W-.5;my=e.clientY/H-.5});
+function sphere(px,py,r,a,b,d){
+  var g=x.createRadialGradient(px-r*.4,py-r*.4,r*.05,px,py,r);g.addColorStop(0,a);g.addColorStop(.55,b);g.addColorStop(1,d);
+  x.fillStyle=g;x.beginPath();x.arc(px,py,r,0,6.283);x.fill();
+}
+function glow(px,py,r,col){
+  var sp=GS[col];
+  if(!sp){sp=GS[col]=document.createElement('canvas');sp.width=sp.height=96;var g2=sp.getContext('2d'),gg=g2.createRadialGradient(48,48,48*.6/2.2,48,48,48);gg.addColorStop(0,col);gg.addColorStop(1,'rgba(0,0,0,0)');g2.fillStyle=gg;g2.fillRect(0,0,96,96)}
+  x.drawImage(sp,px-r*2.2,py-r*2.2,r*4.4,r*4.4);
+}
+function ringed(px,py,r,t){
+  x.save();x.translate(px,py);x.rotate(-.3);
+  glow(0,0,r,'rgba(46,196,182,.22)');
+  x.lineWidth=r*.2;x.strokeStyle='rgba(255,203,140,.85)';
+  x.beginPath();x.ellipse(0,0,r*1.7,r*.42,0,Math.PI,6.283);x.stroke();
+  sphere(0,0,r,'#d9fff6','#2ec4b6','#0b5560');
+  x.beginPath();x.ellipse(0,0,r*1.7,r*.42,0,0,Math.PI);x.stroke();
+  x.lineWidth=r*.05;x.strokeStyle='rgba(255,255,255,.35)';x.beginPath();x.ellipse(0,0,r*2.0,r*.5,0,0,6.283);x.stroke();
+  var a=t*.6,mxp=Math.cos(a)*r*2.4,myp=Math.sin(a)*r*.62;
+  sphere(mxp,myp,r*.2,'#ffffff','#9fe9ff','#3a7fb0');
+  x.restore();
+}
+function draw(now){
+  var t=reduce?5:now/1000;
+  var sk=1-Math.pow(.96,fs);sx+=(mx-sx)*sk;sy+=(my-sy)*sk;
+  // sky
+  var g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#03161b');g.addColorStop(.55,'#0a3540');g.addColorStop(1,'#145f5c');
+  x.fillStyle=g;x.fillRect(0,0,W,H);
+  // aurora
+  x.globalCompositeOperation='lighter';
+  var cols=['rgba(46,196,182,.16)','rgba(107,231,255,.12)','rgba(255,178,122,.12)'];
+  for(var i=0;i<3;i++){
+    var cx=W*(.2+i*.3)+Math.sin(t*.12+i*2)*W*.12-sx*30,cy=H*(.3+.12*Math.cos(t*.1+i))-sy*20,r=u*.55;
+    var q=x.createRadialGradient(cx,cy,0,cx,cy,r);q.addColorStop(0,cols[i]);q.addColorStop(1,'rgba(0,0,0,0)');
+    x.fillStyle=q;x.fillRect(cx-r,cy-r,r*2,r*2);
+  }
+  x.globalCompositeOperation='source-over';
+  // stars
+  for(var k=0;k<stars.length;k++){
+    var s=stars[k],px=((s.x-t*s.z*5-sx*s.z*40)%W+W)%W,py=s.y-sy*s.z*30;
+    x.globalAlpha=.35+.65*Math.abs(Math.sin(t*s.k+s.p));x.fillStyle=s.c;
+    if(s.r<1){x.fillRect(px-s.r,py-s.r,s.r*2,s.r*2)}else{x.beginPath();x.arc(px,py,s.r,0,6.283);x.fill()}
+  }
+  x.globalAlpha=1;
+  // planets
+  var bob=Math.sin(t*.4);
+  glow(W*.86-sx*25,H*.2+bob*6-sy*18,u*.13,'rgba(107,231,255,.2)');
+  sphere(W*.86-sx*25,H*.2+bob*6-sy*18,u*.13,'#d6fbff','#4fb8e8','#2a4fa8');
+  x.save();x.beginPath();x.arc(W*.86-sx*25,H*.2+bob*6-sy*18,u*.13,0,6.283);x.clip();
+  x.strokeStyle='rgba(255,255,255,.22)';x.lineWidth=u*.012;
+  for(var b=-2;b<=2;b++){x.beginPath();x.ellipse(W*.86-sx*25,H*.2+bob*6-sy*18+b*u*.04,u*.14,u*.02,-.15,0,6.283);x.stroke()}
+  x.restore();
+  ringed(W*.17-sx*45,H*.5+Math.sin(t*.5)*9-sy*30,u*.07,t);
+  sphere(W*.33-sx*15,H*.2-sy*10+Math.cos(t*.3)*4,u*.02,'#bfe3ff','#2f7fd1','#14307a');
+  // horizon planet
+  var R=Math.max(W,H)*.62,hx=W*.5-sx*10,hy=H+R*.62;
+  var ag=x.createRadialGradient(hx,hy,R*.97,hx,hy,R*1.18);ag.addColorStop(0,'rgba(110,231,210,.5)');ag.addColorStop(1,'rgba(110,231,210,0)');
+  x.fillStyle=ag;x.beginPath();x.arc(hx,hy,R*1.18,0,6.283);x.fill();
+  var hg=x.createRadialGradient(hx,hy-R*.9,R*.1,hx,hy,R);hg.addColorStop(0,'#4fd1c5');hg.addColorStop(.5,'#16707a');hg.addColorStop(1,'#08343c');
+  x.fillStyle=hg;x.beginPath();x.arc(hx,hy,R,0,6.283);x.fill();
+  x.strokeStyle='rgba(190,255,240,.5)';x.lineWidth=2;x.beginPath();x.arc(hx,hy,R,Math.PI*1.15,Math.PI*1.85);x.stroke();
+  // shooting star
+  if(!reduce){
+    if(!shoot&&t>shootAt){shoot={x:W*(.5+Math.random()*.4),y:H*Math.random()*.3,l:0};shootAt=t+6+Math.random()*5}
+    if(shoot){shoot.l+=.016*fs;shoot.x-=5*fs;shoot.y+=1.8*fs;var al=Math.max(0,1-shoot.l/1.1);
+      var sg=x.createLinearGradient(shoot.x,shoot.y,shoot.x+90,shoot.y-32);sg.addColorStop(0,'rgba(255,255,255,'+al+')');sg.addColorStop(1,'rgba(255,255,255,0)');
+      x.strokeStyle=sg;x.lineWidth=2;x.lineCap='round';x.beginPath();x.moveTo(shoot.x,shoot.y);x.lineTo(shoot.x+90,shoot.y-32);x.stroke();
+      if(al<=0)shoot=null}
+  }
+  // constellation patient doing a shoulder raise
+  var sc=H*.0056,fx=W>760?W*.8:W*.5,fy=H*.55-sy*10,fa=W>760?1:.35;
+  var th=(87+80*Math.sin(t*.75))*Math.PI/180,tf=th+.2;
+  function V(ux,uy){return{x:fx+ux*sc-sx*20,y:fy+uy*sc}}
+  var Sr=V(9,-35),Sl=V(-9,-35),Er=V(9+18*Math.sin(th),-35+18*Math.cos(th));
+  var Wr=V(9+18*Math.sin(th)+17*Math.sin(tf),-35+18*Math.cos(th)+17*Math.cos(tf));
+  var th2=.17,El=V(-9-18*Math.sin(th2),-35+18*Math.cos(th2)),Wl=V(-9-18*Math.sin(th2)-17*Math.sin(th2+.2),-35+18*Math.cos(th2)+17*Math.cos(th2+.2));
+  var N=V(0,-38),Hd=V(0,-47),Hp=V(0,-5),Hl=V(-6,-5),Hr=V(6,-5),Kl=V(-7,22),Kr=V(7,22),Al=V(-8,48),Ar=V(8,48);
+  var segs=[[N,Sr],[N,Sl],[Sr,Er],[Er,Wr],[Sl,El],[El,Wl],[N,Hp],[Hp,Hl],[Hp,Hr],[Hl,Kl],[Kl,Al],[Hr,Kr],[Kr,Ar],[Hd,N]];
+  x.globalAlpha=fa;x.globalCompositeOperation='lighter';x.lineCap='round';
+  x.strokeStyle='rgba(107,231,255,.55)';x.lineWidth=1.6;
+  for(var q=0;q<segs.length;q++){x.beginPath();x.moveTo(segs[q][0].x,segs[q][0].y);x.lineTo(segs[q][1].x,segs[q][1].y);x.stroke()}
+  var js=[Hd,N,Sr,Sl,Er,El,Wr,Wl,Hp,Hl,Hr,Kl,Kr,Al,Ar];
+  for(var jn=0;jn<js.length;jn++){var pu=1+.25*Math.sin(t*2+jn);glow(js[jn].x,js[jn].y,3*pu,'rgba(255,178,122,.45)');
+    x.fillStyle='#fff3e6';x.beginPath();x.arc(js[jn].x,js[jn].y,(jn===0?6.5*sc*.1+3:2.4)*pu,0,6.283);x.fill()}
+  // range-of-motion arc at the working shoulder
+  x.strokeStyle='rgba(46,196,182,.9)';x.lineWidth=2;x.setLineDash([3,5]);
+  x.beginPath();x.arc(Sr.x,Sr.y,30*sc*.1*10,Math.PI/2-th,Math.PI/2);x.stroke();x.setLineDash([]);
+  x.globalCompositeOperation='source-over';x.globalAlpha=fa;
+  x.fillStyle='#fff3e6';x.font='500 '+Math.max(12,sc*7)+'px "DM Sans",sans-serif';
+  x.fillText(Math.round(th*180/Math.PI)+'\u00b0',Sr.x+sc*14,Sr.y+sc*14);
+  x.globalAlpha=1;
+}
+var lastT=0,idle=false;
+function loop(now){
+  if(document.hidden||!open){idle=true;return}
+  var dt=now-lastT;
+  if(dt>=30){fs=Math.min(3,dt/16.667);lastT=now;draw(now)}
+  requestAnimationFrame(loop)
+}
+function wake(){if(idle&&!reduce&&!document.hidden&&!!open){idle=false;lastT=0;requestAnimationFrame(loop)}}
+document.addEventListener('visibilitychange',wake);
+if(reduce){requestAnimationFrame(draw);addEventListener('resize',function(){requestAnimationFrame(draw)})}else requestAnimationFrame(loop);
+function enter(){open=false;root.classList.remove('lg-on');lg.classList.add('out');setTimeout(function(){if(!open)lg.hidden=true},450)}
+function leave(){keep('',false);un.value='';p.value='';msg.textContent='';p.type='password';open=true;lg.hidden=false;root.classList.add('lg-on');void lg.offsetWidth;lg.classList.remove('out');resize();if(reduce)requestAnimationFrame(draw);else wake();un.focus({preventScroll:true})}
+window.lgOut=leave;
+function again(c,ms){box.classList.remove(c);void box.offsetWidth;box.classList.add(c);setTimeout(function(){box.classList.remove(c)},ms)}
+var fx=el('fx'),fc=fx.getContext('2d');
+function explode(){
+  busy=true;var r=box.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dpr=Math.min(devicePixelRatio||1,2);
+  fx.width=innerWidth*dpr;fx.height=innerHeight*dpr;fc.setTransform(dpr,0,0,dpr,0,0);
+  var cols=['255,178,122','46,196,182','107,231,255','255,243,230'],ps=[];
+  for(var i=0;i<(reduce?0:140);i++){var a=Math.random()*6.283,v=2+Math.random()*9;ps.push({x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:1.5+Math.random()*3.5,l:1,c:cols[i%4]})}
+  box.classList.add('boom');var st=performance.now();
+  (function f(now){
+    var k=Math.max(0,(now-st)/1000);fc.clearRect(0,0,innerWidth,innerHeight);fc.globalCompositeOperation='lighter';
+    if(k<.7&&ps.length){fc.strokeStyle='rgba(255,178,122,'+(1-k/.7)*.8+')';fc.lineWidth=4;fc.beginPath();fc.arc(cx,cy,k*700,0,6.283);fc.stroke()}
+    var live=0;ps.forEach(function(q){q.x+=q.vx;q.y+=q.vy;q.vx*=.97;q.vy=q.vy*.97+.08;q.l-=.012;if(q.l>0){live++;fc.fillStyle='rgba('+q.c+','+q.l+')';fc.beginPath();fc.arc(q.x,q.y,q.r*q.l+.5,0,6.283);fc.fill()}});
+    if(live||k<.7)requestAnimationFrame(f);else fc.clearRect(0,0,innerWidth,innerHeight)})(st);
+  setTimeout(function(){box.style.visibility='hidden'},reduce?0:240);
+  setTimeout(function(){un.value='';p.value='';msg.textContent='This email has no access. Check the spelling and try again.';box.classList.remove('boom');box.style.visibility='';again('pop',700);busy=false;un.focus()},2000)}
+el('eye').addEventListener('click',function(){var s=p.type==='password';p.type=s?'text':'password';this.setAttribute('aria-label',s?'Hide password':'Show password')});
+el('f').addEventListener('submit',function(e){e.preventDefault();if(busy)return;
+  if(!un.value.trim()||!p.value){msg.textContent='Enter your email and password.';return}
+  if(!isMail(un.value)){msg.textContent='Type your full email, like name@gmail.com.';again('shake',450);return}
+  if(!allowed(un.value)){msg.textContent='';explode();return}
+  if(passKey(p.value.trim())!==PASS_K){msg.textContent='Wrong password. Try again.';again('shake',450);return}
+  var who=un.value.trim().toLowerCase();msg.textContent='';if(document.activeElement)document.activeElement.blur();keep(who,el('rem').checked);track(who);enter()});
+/* logged out on the other site in another tab: ask again here too */
+addEventListener('storage',function(e){if(e.key!=='pt-who')return;if(e.newValue===null&&e.oldValue&&!open)leave();else if(open&&saved())enter()});
+/* already signed in here or on the other site, or opened from inside it */
+(function(){var hub='';try{hub=window.top!==window&&top.ptWho||''}catch(e){}if(hub&&!allowed(hub))hub='';var e=hub||saved();if(!e)return;if(!hub){keep(e,true);track(e,'remembered')}open=false;root.classList.remove('lg-on');lg.classList.add('out');lg.hidden=true})();
+/* the intro plays at least 1.4 s so it never just flickers on a fast load */
+document.addEventListener('DOMContentLoaded',function(){var b=document.getElementById('boot'),wait=reduce?0:Math.max(0,1400-performance.now());setTimeout(function(){b.classList.add('gone');setTimeout(function(){b.remove()},520)},wait)});
+})();
+</script>
 <main>
   <div class="top">
     <div><button class="crumb" id="crumb" type="button"></button><h1 id="ttl">Recall Question</h1></div>
@@ -200,6 +423,7 @@ select{flex:1 1 200px;min-height:42px;border:1px solid var(--line);border-radius
   <div class="foot">
     <div class="pals" id="pals" aria-label="Color palette"></div>
     <span id="offl" role="status"></span>
+    <button class="slay" id="lgOut" type="button" onclick="lgOut()">Log out</button>
     <button class="slay" id="slaybtn" type="button">⚔️ Slay Gil</button>
   </div>
 </main>
