@@ -495,7 +495,9 @@ const modeKey=()=>DATA[st.subj].slug+(st.ap?"~ap":""),apBook=(k,id)=>PN[k.slice(
 window.BRPB=d=>{AP=[];DATA.forEach((S,si)=>S.topics.forEach(t=>((d[S.slug]||{})[t.name]||[]).forEach(([k,id,q,o,a,r,also,im],n)=>AP.push({id:k+":"+id,subj:si,part:k.slice(0,2),partName:apBook(k,id),topic:t.name,n:n+1,q,o,key:a,a:"ABCDEFGHIJ"[a]+". "+o[a],why:r,also:(also||[]).map(x=>apBook(...x.split(" "))).join(", "),im}))))};
 let apState="";
 function apLoad(){if(apState==="wait")return;apState="wait";const f="brpb.js?v="+AP_V,tries=[location.protocol==="file:"?"recall-reviewer/brpb.js":f,AP_SITE+f];
-  const done=s=>{apState=s;if(st.ap&&(st.view==="subj"||st.view==="home"))go(st.view)};
+  /* sw.js may still be starting or updating when the tab is first opened, and then it does not save the file, so the page does (same cache name as sw.js) */
+  const keep=async()=>{try{const c=await caches.open("recall-reviewer");if(!await c.match(f))await c.add(f)}catch(e){}};
+  const done=s=>{apState=s;if(!s)setTimeout(keep,2000);if(st.ap&&(st.view==="subj"||st.view==="home"))go(st.view)};
   const step=()=>{const src=tries.shift();if(!src)return done("fail");const s=document.createElement("script");s.src=src;s.onload=()=>AP?done(""):step();s.onerror=step;document.head.appendChild(s)};step()}
 function apWait(box){if(!st.ap||AP)return false;const bad=apState==="fail";
   box.innerHTML='<div class="card empty" role="status">'+(bad?'The book questions could not load. Connect to the internet and try again. After the first time they also open offline.<div class="btns" style="justify-content:center"><button class="next" type="button" id="apTry" style="flex:0 1 220px">Try again</button></div>':'Loading the book questions… The first time takes a few seconds.')+'</div>';
