@@ -92,6 +92,8 @@ select{flex:1 1 200px;min-height:42px;border:1px solid var(--line);border-radius
 .ch.no:disabled{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 7%,var(--panel))}.ch.no::after{content:"✗";color:var(--bad)}
 .aps{margin:10px 0 0;padding-left:26px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}.aps li{margin-top:5px}
 .pl .front.ap{touch-action:pan-y}
+/* continue progress */
+.cont{grid-column:1/-1;border:2px solid color-mix(in srgb,var(--accent) 65%,var(--line))}.cont .ic{background:linear-gradient(135deg,var(--accent),#ffb347)}.cont .ic svg{width:20px;height:20px;fill:#2a1a00;margin-left:3px}.cont .tx span{overflow-wrap:anywhere}.cont:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 /* solved per book */
 .trk{grid-column:1/-1;padding:0}.trk summary{display:flex;align-items:center;gap:10px;min-height:52px;padding:10px 16px;cursor:pointer;list-style:none;font-weight:800;font-size:15.5px}
 .trk summary::-webkit-details-marker{display:none}.trk summary span{margin-left:auto;font-size:13px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -517,6 +519,20 @@ function apTrack(){const by={};AP.forEach(it=>{const k=it.id.split(":")[0],c=by[
   const ks=Object.keys(by).sort(),sum=f=>ks.reduce((n,k)=>n+by[k][f],0),pct=c=>c.s===c.t?"100%":c.s&&c.s*100<c.t?"<1%":Math.floor(100*c.s/c.t)+"%";
   const d=document.createElement("details");d.className="card trk";d.open=load("ms-track",1)===1;d.ontoggle=()=>save("ms-track",d.open?1:0);
   d.innerHTML='<summary>Solved per book<span>'+NUM(sum("s"))+' of '+NUM(sum("t"))+'</span></summary><ul>'+ks.map(k=>{const c=by[k];return '<li'+(c.s===c.t?' class="all100"':'')+'><b>'+k.toUpperCase().replace("-","")+'</b><div class="tb" aria-hidden="true"><i style="width:'+(100*c.s/c.t)+'%"></i></div><strong>'+esc(pct(c))+'</strong><small>'+NUM(c.s)+' solved · '+NUM(c.t-c.s)+' left</small></li>'}).join("")+'</ul><p>Solved means answered, right or wrong. The bar at the top counts only right answers.</p>';return d}
+/* continue progress: each tab remembers the last question answered in every subject, and resumes at the next one not answered yet.
+   When a section is finished it moves on to the next section that still has questions left. */
+let LAST=load("rr-last",{});const lastTab=()=>st.ap?"ap":st.imp?"1":"0";
+function keepLast(it){const k=lastTab();(LAST[k]=LAST[k]||{})[DATA[it.subj].slug]={id:it.id,topic:st.topic,part:st.part,t:Date.now()};save("rr-last",LAST)}
+function roundOf(si,topic,part){return pool().filter(it=>it.subj===si&&inFocus(it)&&(part==="all"||it.part===part)&&(!topic||it.topic===topic))}
+function contAt(si){const S=DATA[si],L=(LAST[lastTab()]||{})[S.slug],un=x=>!(x.id in prog);if(roundOf(si,"","all").every(un))return null;
+  let topic=L?L.topic:"",part=L?L.part:"all",xs=roundOf(si,topic,part);if(!xs.length){topic="";part="all";xs=roundOf(si,topic,part)}
+  const at=L?xs.findIndex(x=>x.id===L.id):-1;let k=xs.findIndex((x,n)=>n>at&&un(x));if(k<0)k=xs.findIndex(un);if(k<0&&at>-1&&at+1<xs.length)k=at+1;
+  if(k<0&&topic){const T=S.topics.map(t=>t.name),p=T.indexOf(topic);for(let n=1;n<T.length&&k<0;n++){const t=T[(p+n)%T.length],ys=roundOf(si,t,"all"),j=ys.findIndex(un);if(j>-1){topic=t;part="all";xs=ys;k=j}}}
+  return k<0?null:{si,topic,part,k,n:xs.length,it:xs[k]}}
+function contTop(){const o=LAST[lastTab()]||{};for(const g of Object.keys(o).sort((a,b)=>o[b].t-o[a].t)){const si=DATA.findIndex(S=>S.slug===g),c=si<0?null:contAt(si);if(c)return c}return contAt(st.subj)}
+function addCont(box,c,top){if(!c)return;const b=document.createElement("button");b.type="button";b.className="opt2 cont";
+  b.innerHTML='<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5v17l14-8.5z"/></svg></span><span class="tx"><b>Continue progress</b><span>'+esc((top?DATA[c.si].name+" · ":"")+(c.topic||"All sections"))+'</span><span>Question '+NUM(c.k+1)+' of '+NUM(c.n)+(c.it.o?' · '+esc(c.it.partName):'')+'</span></span>';
+  b.onclick=()=>{Object.assign(st,{subj:c.si,topic:c.topic,part:c.part,missed:false,shuf:false,i:c.k});go("quiz")};box.appendChild(b)}
 const apPic=it=>it.im?'<img class="apim" alt="Picture for this question" src="'+it.im+'">':'';
 function showPick(it){const box=$("qcard");
   box.innerHTML='<div class="qhead">Question <em>'+(i+1)+'</em> / '+list.length+'</div><div style="margin-top:8px"><span class="tag p">'+esc(it.partName)+'</span><span class="tag">'+esc(it.topic)+' · '+it.n+'</span></div>'+(it.also?'<div class="also">Also in '+esc(it.also)+'</div>':'')+'<div class="qt ap">'+esc(it.q)+'</div>'+apPic(it)
@@ -533,7 +549,7 @@ function countFor(part,topic,si){if(si===undefined)si=st.subj;const xs=pool().fi
 const COLORS=["#0e7490","#be123c","#4f8ff0","#ff8a5c","#15803d","#f5a524","#38bdf8","#8b5cf6","#10b981","#f97316","#5fb3a8","#7c83f0"];
 function card(ic,col,title,desc,c){const pct=c&&c.t?Math.round(100*c.r/c.t):0;const b=document.createElement("button");b.type="button";b.className="opt2";
   b.innerHTML='<span class="ic" style="background:'+col+'">'+esc(ic)+'</span><span class="tx"><b>'+esc(title)+'</b><span>'+esc(desc)+'</span>'+(c?'<span class="mini"><i style="width:'+pct+'%"></i></span>':'')+'</span>'+(c?'<span class="pc"><b>'+c.t+'</b>questions<br>'+c.r+' right</span>':'');return b}
-function drawSubj(){const box=$("subj");box.innerHTML="";if(apWait(box))return;if(st.ap)box.appendChild(apTrack());let g=null;DATA.forEach((S,si)=>{if(st.ap&&!AP_N[S.slug])return;if(S.group!==g){g=S.group;const h=document.createElement("div");h.className="grp";h.textContent=g;box.appendChild(h)}const b=card(S.abbr,COLORS[si%COLORS.length],S.name,S.topics.filter(t=>countFor("all",t.name,si).t).length+" sections",countFor("all","",si));b.onclick=()=>{st.subj=si;st.topic="";st.part="all";go("home")};box.appendChild(b)});
+function drawSubj(){const box=$("subj");box.innerHTML="";if(apWait(box))return;addCont(box,contTop(),true);if(st.ap)box.appendChild(apTrack());let g=null;DATA.forEach((S,si)=>{if(st.ap&&!AP_N[S.slug])return;if(S.group!==g){g=S.group;const h=document.createElement("div");h.className="grp";h.textContent=g;box.appendChild(h)}const b=card(S.abbr,COLORS[si%COLORS.length],S.name,S.topics.filter(t=>countFor("all",t.name,si).t).length+" sections",countFor("all","",si));b.onclick=()=>{st.subj=si;st.topic="";st.part="all";go("home")};box.appendChild(b)});
   if(st.ap)return;const h=document.createElement("div");h.className="grp";h.textContent="Anatomy";box.appendChild(h);
   const mc=moinaCount(),mb=card("MO","#7c3aed","MOINA Mastery","Muscles: origin, insertion, nerve and action",mc);
   mb.querySelector(".pc").innerHTML="<b>"+mc.t+"</b>muscles<br>"+mc.r+" mastered";mb.onclick=()=>go("moina");box.appendChild(mb)}
@@ -544,13 +560,13 @@ function fitFrame(){const f=$("mframe");try{const d=f.contentDocument;f.style.he
 function openMoina(){const f=$("mframe");if(mLoaded){fitFrame();return}mLoaded=true;
   f.onload=()=>{syncFramePal();try{const w=f.contentWindow;w.scrollTo=()=>window.scrollTo({top:0});new ResizeObserver(fitFrame).observe(w.document.body)}catch(e){}fitFrame()};
   f.srcdoc=MOINA_HTML}
-function drawHome(){const box=$("home");box.innerHTML="";if(apWait(box))return;if(!countFor("all","").t)box.innerHTML='<div class="empty">No questions here yet.</div>';
+function drawHome(){const box=$("home");box.innerHTML="";if(apWait(box))return;if(!countFor("all","").t)box.innerHTML='<div class="empty">No questions here yet.</div>';addCont(box,contAt(st.subj));
   ["",...TOPICS()].forEach((t,k)=>{const c=countFor("all",t);if(!c.t)return;const ks=(st.ap?["br","pb"]:["id","en","re"]).map(x=>[x,countFor(x,t).t]).filter(x=>x[1]).map(x=>x[1]+" "+PN[x[0]].toLowerCase());
     const b=card(t?String(k):"★",t?"var(--brand)":"var(--accent)",t||"All sections",t?ks.join(" · "):(st.ap?"Every book question that fits this subject":st.imp?"Every important question from this subject":"Every question from this subject"),c);b.onclick=()=>{st.topic=t;st.part="all";go("quiz",true)};const w=document.createElement("div");w.className="rwrap";w.append(b,resetBtn(t));box.appendChild(w)})}
 function resetBtn(t){const ids=pool().filter(it=>it.subj===st.subj&&inFocus(it)&&(!t||it.topic===t)&&it.id in prog).map(it=>it.id),name=t||"all sections",r=document.createElement("button");let timer;
   r.type="button";r.className="rst";r.disabled=!ids.length;
   const ask=on=>{r.classList.toggle("sure",on);r.textContent=on?"Sure?":"↺ Reset";r.setAttribute("aria-label",on?"Tap again to erase your scores for "+name:"Reset scores for "+name)};ask(false);
-  r.onclick=()=>{clearTimeout(timer);if(!r.classList.contains("sure")){ask(true);timer=setTimeout(()=>ask(false),3000);return}ids.forEach(id=>delete prog[id]);save("ms-prog2",prog);drawHome();drawOverall()};return r}
+  r.onclick=()=>{clearTimeout(timer);if(!r.classList.contains("sure")){ask(true);timer=setTimeout(()=>ask(false),3000);return}ids.forEach(id=>delete prog[id]);save("ms-prog2",prog);const L=(LAST[lastTab()]||{})[DATA[st.subj].slug];if(L&&ids.includes(L.id)){L.id="";save("rr-last",LAST)}drawHome();drawOverall()};return r}
 function drawTypes(){const sel=$("topic");sel.innerHTML="";(st.ap?APARTS:PARTS).forEach(p=>{const c=countFor(p.k,st.topic);if(!c.t)return;const x=document.createElement("option");x.value=p.k;x.textContent=p.n+" ("+c.r+"/"+c.t+")";sel.appendChild(x)});sel.value=st.part||"all"}
 function setBar(w,f,t,p){$(f).style.width=p+"%";$(t).textContent=Math.round(p)+"%";$(w).setAttribute("aria-valuenow",Math.round(p))}
 function drawOverall(){const xs=pool().filter(it=>(st.view==="subj"||it.subj===st.subj)&&inFocus(it)),r=xs.filter(it=>prog[it.id]===1).length;setBar("ovBar","ovI","ovPct",xs.length?100*r/xs.length:0);$("ovTxt").textContent="Overall progress · "+r.toLocaleString()+" of "+xs.length.toLocaleString()+" correct"}
@@ -660,7 +676,7 @@ document.addEventListener("keydown",e=>{if(!cardState||!st.mode||st.mode==="type
   else if(e.key==="ArrowDown"&&st.mode==="pull"){e.preventDefault();cardState.open&&cardState.open()}
   else if(e.key==="ArrowRight"&&cardState.revealed){e.preventDefault();gradeCard(true)}
   else if(e.key==="ArrowLeft"&&cardState.revealed){e.preventDefault();gradeCard(false)}});
-function mark(it,g,override){const was=it._r;const r=g==="right";if(r&&!was)rightCount++;if(!r&&was)rightCount--;it._r=r;prog[it.id]=r?1:0;save("ms-prog2",prog);
+function mark(it,g,override){const was=it._r;const r=g==="right";if(r&&!was)rightCount++;if(!r&&was)rightCount--;it._r=r;prog[it.id]=r?1:0;save("ms-prog2",prog);keepLast(it);
   if(!override)streak=r?streak+1:0;else streak++;drawBar();drawTypes();drawOverall()}
 function next(){try{Gil.die()}catch(e){}list[i]&&delete list[i]._r;i++;show();window.scrollTo({top:$("inkbar").offsetTop-70,behavior:"smooth"})}
 /* ---------- pen, highlighter, eraser over the question and answer (as in the PT hub). Ink clears on the next question. ---------- */
@@ -739,6 +755,7 @@ var Gil={abort(){},watch(){},stopWatch(){},die(){},result(){return false},summon
 window.Gil=Gil;
 (()=>{const b=$("slaybtn");const gone=()=>!!(window.Gil&&Gil.gone&&Gil.gone());const lab=()=>{const g=gone();b.textContent=g?"⚰️ Revive Gil":"⚔️ Slay Gil";b.title=g?"Bring Gil and his check-ins back":"Turn off Gil, his animations and the 2:30 check-ins"};lab();
   b.addEventListener("click",async()=>{if(!window.Gil||!Gil.funeral)return;if(gone()){Gil.revive();lab();return}b.disabled=true;try{await Gil.funeral(document.querySelector("#quiz:not([hidden]) .stats")||b)}finally{b.disabled=false;lab()}})})();
+try{history.scrollRestoration="manual"}catch(e){} /* a refresh opens at the top, where Continue progress is */
 st.view="subj";go("subj");
 </script>
 </body>
