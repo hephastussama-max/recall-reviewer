@@ -92,6 +92,16 @@ select{flex:1 1 200px;min-height:42px;border:1px solid var(--line);border-radius
 .ch.no:disabled{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 7%,var(--panel))}.ch.no::after{content:"✗";color:var(--bad)}
 .aps{margin:10px 0 0;padding-left:26px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}.aps li{margin-top:5px}
 .pl .front.ap{touch-action:pan-y}
+/* solved per book */
+.trk{grid-column:1/-1;padding:0}.trk summary{display:flex;align-items:center;gap:10px;min-height:52px;padding:10px 16px;cursor:pointer;list-style:none;font-weight:800;font-size:15.5px}
+.trk summary::-webkit-details-marker{display:none}.trk summary span{margin-left:auto;font-size:13px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.trk summary::after{content:"";flex:none;width:8px;height:8px;margin-top:-4px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}.trk[open] summary::after{margin-top:4px;transform:rotate(-135deg)}
+.trk summary:focus-visible{outline:3px solid var(--accent);outline-offset:-3px;border-radius:var(--r)}
+.trk ul{list-style:none;margin:0;padding:0 16px;display:grid;gap:0 28px}@media (min-width:620px){.trk ul{grid-template-columns:1fr 1fr;grid-template-rows:repeat(7,auto);grid-auto-flow:column}}
+.trk li{display:grid;grid-template-columns:40px minmax(0,1fr) 50px;align-items:center;gap:3px 10px;padding:9px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.trk li b{font-weight:900;font-size:15px}.trk li strong{text-align:right;font-weight:900;font-size:16px;color:var(--brand)}.trk li small{grid-column:2/-1;font-size:12.5px;font-weight:700;color:var(--muted)}
+.trk .tb{height:8px;border-radius:99px;overflow:hidden;background:color-mix(in srgb,var(--brand) 12%,var(--panel))}.trk .tb i{display:block;height:100%;border-radius:99px;background:var(--brand)}.trk li.all100 strong{color:var(--good)}.trk li.all100 .tb i{background:var(--good)}
+.trk p{margin:0;padding:10px 16px 14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
 .modes button{border:0;border-radius:11px;min-height:40px;background:transparent;color:var(--brand);font-weight:800;font-size:13.5px;font-family:inherit;cursor:pointer}
 .modes button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:0 4px 12px -6px rgba(14,60,80,.5)}
 .stage{perspective:1400px;margin-top:4px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
@@ -502,6 +512,11 @@ function apLoad(){if(apState==="wait")return;apState="wait";const f="brpb.js?v="
 function apWait(box){if(!st.ap||AP)return false;const bad=apState==="fail";
   box.innerHTML='<div class="card empty" role="status">'+(bad?'The book questions could not load. Connect to the internet and try again. After the first time they also open offline.<div class="btns" style="justify-content:center"><button class="next" type="button" id="apTry" style="flex:0 1 220px">Try again</button></div>':'Loading the book questions… The first time takes a few seconds.')+'</div>';
   if(bad)$("apTry").onclick=()=>{apState="";go(st.view)};else apLoad();return true}
+/* solved per book: a question counts once, under the book on its label. Solved = answered, right or wrong. */
+function apTrack(){const by={};AP.forEach(it=>{const k=it.id.split(":")[0],c=by[k]=by[k]||{t:0,s:0};c.t++;if(it.id in prog)c.s++});
+  const ks=Object.keys(by).sort(),sum=f=>ks.reduce((n,k)=>n+by[k][f],0),pct=c=>c.s===c.t?"100%":c.s&&c.s*100<c.t?"<1%":Math.floor(100*c.s/c.t)+"%";
+  const d=document.createElement("details");d.className="card trk";d.open=load("ms-track",1)===1;d.ontoggle=()=>save("ms-track",d.open?1:0);
+  d.innerHTML='<summary>Solved per book<span>'+NUM(sum("s"))+' of '+NUM(sum("t"))+'</span></summary><ul>'+ks.map(k=>{const c=by[k];return '<li'+(c.s===c.t?' class="all100"':'')+'><b>'+k.toUpperCase().replace("-","")+'</b><div class="tb" aria-hidden="true"><i style="width:'+(100*c.s/c.t)+'%"></i></div><strong>'+esc(pct(c))+'</strong><small>'+NUM(c.s)+' solved · '+NUM(c.t-c.s)+' left</small></li>'}).join("")+'</ul><p>Solved means answered, right or wrong. The bar at the top counts only right answers.</p>';return d}
 const apPic=it=>it.im?'<img class="apim" alt="Picture for this question" src="'+it.im+'">':'';
 function showPick(it){const box=$("qcard");
   box.innerHTML='<div class="qhead">Question <em>'+(i+1)+'</em> / '+list.length+'</div><div style="margin-top:8px"><span class="tag p">'+esc(it.partName)+'</span><span class="tag">'+esc(it.topic)+' · '+it.n+'</span></div>'+(it.also?'<div class="also">Also in '+esc(it.also)+'</div>':'')+'<div class="qt ap">'+esc(it.q)+'</div>'+apPic(it)
@@ -518,7 +533,7 @@ function countFor(part,topic,si){if(si===undefined)si=st.subj;const xs=pool().fi
 const COLORS=["#0e7490","#be123c","#4f8ff0","#ff8a5c","#15803d","#f5a524","#38bdf8","#8b5cf6","#10b981","#f97316","#5fb3a8","#7c83f0"];
 function card(ic,col,title,desc,c){const pct=c&&c.t?Math.round(100*c.r/c.t):0;const b=document.createElement("button");b.type="button";b.className="opt2";
   b.innerHTML='<span class="ic" style="background:'+col+'">'+esc(ic)+'</span><span class="tx"><b>'+esc(title)+'</b><span>'+esc(desc)+'</span>'+(c?'<span class="mini"><i style="width:'+pct+'%"></i></span>':'')+'</span>'+(c?'<span class="pc"><b>'+c.t+'</b>questions<br>'+c.r+' right</span>':'');return b}
-function drawSubj(){const box=$("subj");box.innerHTML="";if(apWait(box))return;let g=null;DATA.forEach((S,si)=>{if(st.ap&&!AP_N[S.slug])return;if(S.group!==g){g=S.group;const h=document.createElement("div");h.className="grp";h.textContent=g;box.appendChild(h)}const b=card(S.abbr,COLORS[si%COLORS.length],S.name,S.topics.filter(t=>countFor("all",t.name,si).t).length+" sections",countFor("all","",si));b.onclick=()=>{st.subj=si;st.topic="";st.part="all";go("home")};box.appendChild(b)});
+function drawSubj(){const box=$("subj");box.innerHTML="";if(apWait(box))return;if(st.ap)box.appendChild(apTrack());let g=null;DATA.forEach((S,si)=>{if(st.ap&&!AP_N[S.slug])return;if(S.group!==g){g=S.group;const h=document.createElement("div");h.className="grp";h.textContent=g;box.appendChild(h)}const b=card(S.abbr,COLORS[si%COLORS.length],S.name,S.topics.filter(t=>countFor("all",t.name,si).t).length+" sections",countFor("all","",si));b.onclick=()=>{st.subj=si;st.topic="";st.part="all";go("home")};box.appendChild(b)});
   if(st.ap)return;const h=document.createElement("div");h.className="grp";h.textContent="Anatomy";box.appendChild(h);
   const mc=moinaCount(),mb=card("MO","#7c3aed","MOINA Mastery","Muscles: origin, insertion, nerve and action",mc);
   mb.querySelector(".pc").innerHTML="<b>"+mc.t+"</b>muscles<br>"+mc.r+" mastered";mb.onclick=()=>go("moina");box.appendChild(mb)}
