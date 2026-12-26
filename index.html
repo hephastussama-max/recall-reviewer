@@ -265,9 +265,48 @@ function now(e){window.lgWho=e?person(e):'';window.lgOld=e?code(e):'';if(window.
 function ls(){try{return window.localStorage}catch(e){return null}}
 function saved(){try{var r=JSON.parse(ls().getItem('pt-who')||'null');if(r&&r.e&&r.k===PASS_K&&Date.now()-r.t<MEM_DAYS*864e5&&allowed(r.e))return r.e}catch(e){}return ''}
 function keep(e,on){try{if(on)ls().setItem('pt-who',JSON.stringify({e:e,t:Date.now(),k:PASS_K}));else ls().removeItem('pt-who')}catch(x){}}
-/* login log: goes to the same Google Sheet as the other site; the "site" column tells them apart */
-function track(e,detail){try{var d=JSON.stringify({email:e,event:'login',detail:detail||'',site:location.host+location.pathname,device:navigator.userAgent.slice(0,160)});
-  if(navigator.sendBeacon)navigator.sendBeacon(SHEET,new Blob([d],{type:'text/plain'}));else fetch(SHEET,{method:'POST',mode:'no-cors',body:d}).catch(function(){})}catch(x){}}
+/* Online time and logins. The same code runs on the Book Review site and the Recall reviewer (source: login-tracking/presence.js).
+   The page counts the time it is open, in view and in use, and sends the running total, so a lost or late message never changes the result.
+   All tabs and both sites on one device share one visit, saved in pt-visit. One visit is one login: a refresh or a switch between the
+   two sites continues it; typing the password, or coming back after 30 minutes away, starts a new one. */
+var presence=window.ptPresence=(function(){
+  var TICK=5000,SEND=60000,STALL=60000,IDLE=300000,AWAY=1800000,NOW='pt-visit',DUE='pt-visits-due',
+    who='',iv=null,used=0,idle=false,sentAt=0,mem={};
+  function get(k){if(mem[k])return mem[k];try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+  function set(k,v){try{if(v)localStorage.setItem(k,JSON.stringify(v));else localStorage.removeItem(k);delete mem[k]}catch(e){mem[k]=v}}
+  function dev(){var u=navigator.userAgent;return /iPhone|iPad/.test(u)?'iPhone/iPad':/Android/.test(u)?'Android':/Macintosh/.test(u)?(navigator.maxTouchPoints>1?'iPhone/iPad':'Mac'):/Windows/.test(u)?'Windows':'Other'}
+  function post(o,beacon){var b=JSON.stringify(o);try{
+    if(beacon&&navigator.sendBeacon&&navigator.sendBeacon(SHEET,new Blob([b],{type:'text/plain'})))return Promise.resolve();
+    return fetch(SHEET,{method:'POST',mode:'no-cors',body:b})}catch(e){return Promise.reject(e)}}
+  /* age and ago are lengths, not clock times, so a wrong clock on the device doesn't matter */
+  function report(v,on,beacon){var t=Date.now();return post({kind:'visit',email:v.e,id:v.id,n:v.n,ms:v.ms,age:t-v.start,ago:t-v.last,on:on,where:v.w,device:dev(),site:location.pathname},beacon)}
+  function send(on,beacon){var v=get(NOW);if(!who||!v)return;v.n++;v.w='Recall reviewer';set(NOW,v);sentAt=Date.now();report(v,on,beacon).catch(function(){})}
+  /* finished visits wait here until the sheet has them, so studying offline still counts */
+  function retire(){var v=get(NOW);if(!v)return;v.n++;set(DUE,(get(DUE)||[]).concat(v).slice(-50));set(NOW,null)}
+  function flush(){(get(DUE)||[]).forEach(function(v){report(v,false).then(function(){set(DUE,(get(DUE)||[]).filter(function(x){return x.id!==v.id}))},function(){})})}
+  function begin(typed){retire();var t=Date.now();set(NOW,{e:who,id:t.toString(36)+Math.random().toString(36).slice(2,10),n:0,start:t,last:t,ms:0,w:''});
+    post({email:who,event:'login',detail:typed?'':'remembered',site:location.host+location.pathname,device:navigator.userAgent.slice(0,160)}).catch(function(){})}
+  function over(v,t){return !v||v.e!==who||t-v.last>AWAY||t<v.last}
+  function count(){var t=Date.now(),v=get(NOW);if(over(v,t))return false;if(t-v.last<=STALL)v.ms+=t-v.last;v.last=t;set(NOW,v);return true}
+  function add(){if(!count()){begin(false);flush()}}
+  function active(){return Date.now()-used<=IDLE}
+  function touch(){used=Date.now();if(idle&&iv){idle=false;add();send(true)}}
+  /* the books run in frames inside the page, so listen for activity in those too */
+  function hook(w){try{if(!w.ptHooked){w.ptHooked=true;['pointerdown','pointermove','keydown','wheel','touchstart','scroll'].forEach(function(n){w.addEventListener(n,touch,{passive:true,capture:true})})}
+    for(var i=0;i<w.frames.length;i++)hook(w.frames[i])}catch(e){}}
+  function tick(){hook(window);var t=Date.now();
+    if(!active()){if(!idle){idle=true;var v=get(NOW);if(v&&t-v.last>=TICK/2)send(false)}return}
+    add();if(t-sentAt>=SEND)send(true)}
+  function run(typed){var t=Date.now(),v=get(NOW);if(typed||over(v,t))begin(typed);else{v.last=t;set(NOW,v)}
+    used=t;idle=false;hook(window);clearInterval(iv);iv=setInterval(tick,TICK);flush();send(true)}
+  function pause(){if(!who||!iv)return;clearInterval(iv);iv=null;if(active())count();send(false,true)}
+  function resume(){if(who&&!iv&&document.visibilityState==='visible')run(false)}
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')pause();else resume()});
+  addEventListener('pagehide',pause);addEventListener('pageshow',resume);
+  addEventListener('online',function(){if(who&&iv)send(true);flush()});
+  function enter(e,typed){who=e;if(document.visibilityState==='visible')run(typed);else if(typed)begin(true)}
+  return{login:function(e){enter(e,true)},back:function(e){enter(e,false)},ping:function(){if(iv)send(true)},
+    out:function(){if(!who)return;if(iv&&active())count();clearInterval(iv);iv=null;retire();flush();who=''}}})();
 var root=document.documentElement,el=function(i){return document.getElementById('lg-'+i)},lg=document.getElementById('lg'),box=el('box'),un=el('u'),p=el('p'),msg=el('msg'),busy=false,open=true;
 try{if(ls().getItem('dm-theme')==='light'){lg.classList.add('light');document.getElementById('boot').classList.add('light')}}catch(e){}
 root.classList.add('lg-on');
@@ -385,7 +424,7 @@ function wake(){if(idle&&!reduce&&!document.hidden&&!!open){idle=false;lastT=0;r
 document.addEventListener('visibilitychange',wake);
 if(reduce){requestAnimationFrame(draw);addEventListener('resize',function(){requestAnimationFrame(draw)})}else requestAnimationFrame(loop);
 function enter(){open=false;root.classList.remove('lg-on');lg.classList.add('out');setTimeout(function(){if(!open)lg.hidden=true},450)}
-function leave(){keep('',false);now('');un.value='';p.value='';msg.textContent='';p.type='password';open=true;lg.hidden=false;root.classList.add('lg-on');void lg.offsetWidth;lg.classList.remove('out');resize();if(reduce)requestAnimationFrame(draw);else wake();un.focus({preventScroll:true})}
+function leave(){presence.out();keep('',false);now('');un.value='';p.value='';msg.textContent='';p.type='password';open=true;lg.hidden=false;root.classList.add('lg-on');void lg.offsetWidth;lg.classList.remove('out');resize();if(reduce)requestAnimationFrame(draw);else wake();un.focus({preventScroll:true})}
 window.lgOut=leave;
 function again(c,ms){box.classList.remove(c);void box.offsetWidth;box.classList.add(c);setTimeout(function(){box.classList.remove(c)},ms)}
 var fx=el('fx'),fc=fx.getContext('2d');
@@ -408,11 +447,11 @@ el('f').addEventListener('submit',function(e){e.preventDefault();if(busy)return;
   if(!isMail(un.value)&&!allowed(un.value)){msg.textContent='Type your full email, like name@gmail.com.';again('shake',450);return}
   if(!allowed(un.value)){msg.textContent='';explode();return}
   if(passKey(p.value.trim())!==PASS_K){msg.textContent='Wrong password. Try again.';again('shake',450);return}
-  var who=un.value.trim().toLowerCase();msg.textContent='';if(document.activeElement)document.activeElement.blur();keep(who,el('rem').checked);track(who);now(who);enter()});
+  var who=un.value.trim().toLowerCase();msg.textContent='';if(document.activeElement)document.activeElement.blur();keep(who,el('rem').checked);presence.login(who);now(who);enter()});
 /* logged out on the other site in another tab: ask again here too */
-addEventListener('storage',function(e){if(e.key!=='pt-who')return;if(e.newValue===null&&e.oldValue&&!open)leave();else if(open&&saved()){now(saved());enter()}});
+addEventListener('storage',function(e){if(e.key!=='pt-who')return;if(e.newValue===null&&e.oldValue&&!open)leave();else if(open&&saved()){now(saved());presence.back(saved());enter()}});
 /* already signed in here or on the other site, or opened from inside it */
-(function(){var hub='';try{hub=window.top!==window&&top.ptWho||''}catch(e){}if(hub&&!allowed(hub))hub='';var e=hub||saved();if(!e)return;if(!hub){keep(e,true);track(e,'remembered')}now(e);open=false;root.classList.remove('lg-on');lg.classList.add('out');lg.hidden=true})();
+(function(){var hub='';try{hub=window.top!==window&&top.ptWho||''}catch(e){}if(hub&&!allowed(hub))hub='';var e=hub||saved();if(!e)return;if(!hub){keep(e,true);presence.back(e)}now(e);open=false;root.classList.remove('lg-on');lg.classList.add('out');lg.hidden=true})();
 /* the intro plays at least 1.4 s so it never just flickers on a fast load */
 document.addEventListener('DOMContentLoaded',function(){var b=document.getElementById('boot'),wait=reduce?0:Math.max(0,1400-performance.now());setTimeout(function(){b.classList.add('gone');setTimeout(function(){b.remove()},520)},wait)});
 })();
