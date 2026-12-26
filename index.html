@@ -258,9 +258,10 @@ function isMail(v){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())}
 function find(v,list){v=v.trim().toLowerCase();for(var i=0;i<v.length&&i<80;i++)for(var n=NAME_MIN;n<=NAME_MAX&&i+n<=v.length;n++){var k=code(v.substr(i,n));if(list.indexOf(k)>-1)return k}return ''}
 /* a name with a SOLO name in it, or an email with one of the NAMES somewhere before the @ */
 function allowed(v){return !!(isMail(v)?find(v.split('@')[0],NAMES):find(v,SOLO))}
-/* whose progress it is: everything with a SOLO name in it is one person, any other username is its own */
-function person(v){return find(v.split('@')[0],SOLO)||code(v)}
-function now(e){window.lgWho=e?person(e):'';if(window.syncWho)syncWho()}
+/* whose progress it is: all names and emails with the same one of the NAMES in them are one person. lgOld is the code of the
+   full username, which progress was saved under before that rule */
+function person(v){return find(v.split('@')[0],NAMES)||code(v)}
+function now(e){window.lgWho=e?person(e):'';window.lgOld=e?code(e):'';if(window.syncWho)syncWho()}
 function ls(){try{return window.localStorage}catch(e){return null}}
 function saved(){try{var r=JSON.parse(ls().getItem('pt-who')||'null');if(r&&r.e&&r.k===PASS_K&&Date.now()-r.t<MEM_DAYS*864e5&&allowed(r.e))return r.e}catch(e){}return ''}
 function keep(e,on){try{if(on)ls().setItem('pt-who',JSON.stringify({e:e,t:Date.now(),k:PASS_K}));else ls().removeItem('pt-who')}catch(x){}}
@@ -880,12 +881,13 @@ window.syncSoon=()=>{clearTimeout(timer);timer=setTimeout(sync,1500)};
 function send(){const m=load(META,null);if(!who||!m||m.w!==who||!m.b)return;const L=local(),P=each(s=>L[s]?diff(m.b[s]||{},L[s]):{});if(!some(P))return;
   call(m.v,P,{keepalive:JSON.stringify(P).length<20000}).catch(()=>{})}
 /* called at the start and whenever someone logs in or out. window.lgWho is the code of the username. */
-window.syncWho=()=>{const w=window.lgWho||"";if(w===who)return;send();who=w;note("");if(!w)return;
-  const m=load(META,null);
-  try{if(!m||!m.w)put(META,{w,v:0});
+window.syncWho=()=>{const w=window.lgWho||"",old=window.lgOld;if(w===who)return;send();who=w;note("");if(!w)return;
+  let m=load(META,null);
+  try{if(m&&m.w!==w&&m.w===old){m={w,v:0};put(META,m)} /* this person's own progress, saved under the full username before names were joined */
+    if(!m||!m.w)put(META,{w,v:0});
     else if(m.w!==w){ /* someone else used this browser last: put their progress away and bring back this person's */
-      const mine=load(slot(w),null),L=local();put(slot(m.w),{m,d:each(s=>L[s]||{})});
-      for(const s in SEC)put(SEC[s],mine?mine.d[s]:{});put(META,mine?mine.m:{w,v:0});LS.removeItem(slot(w));for(const s in SEC)seen(SEC[s])}
+      const mine=load(slot(w),null)||load(slot(old),null),L=local();put(slot(m.w),{m,d:each(s=>L[s]||{})});
+      for(const s in SEC)put(SEC[s],mine?mine.d[s]:{});put(META,mine&&mine.m.w===w?mine.m:{w,v:0});LS.removeItem(slot(w));LS.removeItem(slot(old));for(const s in SEC)seen(SEC[s])}
   }catch(e){who="";note("This device is full, so progress is not shared");return}
   sync()};
 document.addEventListener("visibilitychange",()=>document.hidden?send():sync());
