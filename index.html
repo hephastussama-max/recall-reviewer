@@ -369,6 +369,8 @@ var SOLO=["160oyy8f4d1"], /* can log in with just the name, no email. Every name
 function code(s){s=s.trim().toLowerCase();var a=0xdeadbeef^7,b=0x41c6ce57^7;for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
   a=Math.imul(a^a>>>16,2246822507)^Math.imul(b^b>>>13,3266489909);b=Math.imul(b^b>>>16,2246822507)^Math.imul(a^a>>>13,3266489909);return(4294967296*(2097151&b)+(a>>>0)).toString(36)}
 function passKey(s){var h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h}
+/* To log everyone out once, change OUT_V here and on the Book Review site: both share the saved login (pt-who). Progress is never deleted by it. */
+var OUT_V='2026-12-29',SES=(function(h,s){for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h})(PASS_K,'|'+OUT_V);
 window.lgCode=code;window.lgPass=passKey;
 function isMail(v){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())}
 /* finds one of the names inside a text and returns its code */
@@ -380,8 +382,8 @@ function allowed(v){return !!(isMail(v)?find(v.split('@')[0],NAMES):find(v,SOLO)
 function person(v){return find(v.split('@')[0],NAMES)||code(v)}
 function now(e){window.lgWho=e?person(e):'';window.lgOld=e?code(e):'';if(window.syncWho)syncWho()}
 function ls(){try{return window.localStorage}catch(e){return null}}
-function saved(){try{var r=JSON.parse(ls().getItem('pt-who')||'null');if(r&&r.e&&r.k===PASS_K&&Date.now()-r.t<MEM_DAYS*864e5&&allowed(r.e))return r.e}catch(e){}return ''}
-function keep(e,on){try{if(on)ls().setItem('pt-who',JSON.stringify({e:e,t:Date.now(),k:PASS_K}));else ls().removeItem('pt-who')}catch(x){}}
+function saved(){try{var r=JSON.parse(ls().getItem('pt-who')||'null');if(r&&r.e&&r.k===SES&&Date.now()-r.t<MEM_DAYS*864e5&&allowed(r.e))return r.e}catch(e){}return ''}
+function keep(e,on){try{if(on||e)ls().removeItem('pt-out');if(on)ls().setItem('pt-who',JSON.stringify({e:e,t:Date.now(),k:SES}));else ls().removeItem('pt-who')}catch(x){}}
 /* Online time and logins. The same code runs on the Book Review site and the Recall reviewer (source: login-tracking/presence.js).
    The page counts the time it is open, in view and in use, and sends the running total, so a lost or late message never changes the result.
    All tabs and both sites on one device share one visit, saved in pt-visit. One visit is one login: a refresh or a switch between the
@@ -579,6 +581,10 @@ if(reduce){requestAnimationFrame(draw);addEventListener('resize',function(){requ
 function enter(){open=false;root.classList.remove('lg-on');lg.classList.add('out');setTimeout(function(){if(!open)lg.hidden=true},450)}
 function leave(){presence.out();keep('',false);now('');un.value='';p.value='';msg.textContent='';p.type='password';open=true;lg.hidden=false;root.classList.add('lg-on');void lg.offsetWidth;lg.classList.remove('out');resize();if(reduce)requestAnimationFrame(draw);else wake();un.focus({preventScroll:true})}
 window.lgOut=leave;
+/* a login saved before OUT_V: forget it and say why. The sync runs once more for this person, so everything is online before their name is let go */
+function wasIn(){var s=ls(),r=null;try{r=JSON.parse(s.getItem('pt-who')||'null')}catch(x){}
+  try{if(r&&r.k===PASS_K){s.removeItem('pt-who');s.setItem('pt-out',OUT_V);if(r.e&&allowed(r.e)){now(r.e);setTimeout(function(){if(open)now('')},8000)}}
+    if(s.getItem('pt-out')===OUT_V)msg.textContent='We logged everyone out for an update. Your progress is saved. Log in with the same username as before.'}catch(x){}}
 function again(c,ms){box.classList.remove(c);void box.offsetWidth;box.classList.add(c);setTimeout(function(){box.classList.remove(c)},ms)}
 var fx=el('fx'),fc=fx.getContext('2d');
 function explode(){
@@ -605,7 +611,7 @@ el('f').addEventListener('submit',function(e){e.preventDefault();if(busy)return;
 /* logged out on the other site in another tab: ask again here too */
 addEventListener('storage',function(e){if(e.key!=='pt-who')return;if(e.newValue===null&&e.oldValue&&!open)leave();else if(open&&saved()){now(saved());presence.back(saved());enter()}});
 /* already signed in here or on the other site, or opened from inside it */
-(function(){var hub='';try{hub=window.top!==window&&top.ptWho||''}catch(e){}if(hub&&!allowed(hub))hub='';var e=hub||saved();if(!e)return;if(!hub){keep(e,true);presence.back(e)}now(e);open=false;root.classList.remove('lg-on');lg.classList.add('out');lg.hidden=true})();
+(function(){var hub='';try{hub=window.top!==window&&top.ptWho||''}catch(e){}if(hub&&!allowed(hub))hub='';var e=hub||saved();if(!e){wasIn();return}if(!hub){keep(e,true);presence.back(e)}now(e);open=false;root.classList.remove('lg-on');lg.classList.add('out');lg.hidden=true})();
 /* the intro plays at least 1.4 s so it never just flickers on a fast load */
 document.addEventListener('DOMContentLoaded',function(){var b=document.getElementById('boot'),wait=reduce?0:Math.max(0,1400-performance.now());setTimeout(function(){b.classList.add('gone');setTimeout(function(){b.remove()},520)},wait)});
 })();
