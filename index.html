@@ -148,6 +148,27 @@ body[data-v=plan] main{padding-bottom:150px}body[data-v=plan] .htoast{top:auto;b
 .pmsg{position:fixed;left:50%;bottom:158px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);margin:0}}
 @media (max-width:720px){.ptray{left:0;right:0;bottom:calc(65px + var(--low))}body[data-v=plan] main{padding-bottom:140px}body[data-v=plan] .htoast{bottom:calc(218px + var(--low))}.pstrip{top:var(--top)}.pday.on{grid-template-columns:1fr}.pslot{min-height:78px}.pmsg{bottom:calc(212px + var(--low))}
 #pseg .seg{display:flex}#pseg .seg button{flex:1;padding:8px 4px;font-size:12.5px;line-height:1.2}#pseg .seg small{display:none}body[data-v=plan] .vhead{margin-bottom:10px}body[data-v=plan] .vhead .sub,.pbar .psum{display:none}#pseg .seg{margin-bottom:10px}.pbar{margin:0 0 8px}.pday.on header{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:4px 10px}.pday header .bar{grid-column:1/-1}.pday header small{margin:0}.pbar .rst{margin-left:auto}.pbar #ptime{padding:7px 11px}.phours label{flex-basis:44%}.nv{letter-spacing:-.01em}}
+/* dragging */
+#plan .phole{flex:none;display:grid;place-items:center;height:30px;padding:0 6px;border-radius:10px;border:1.5px dashed var(--accent);background:color-mix(in srgb,var(--accent) 22%,var(--panel));color:var(--ink);font-size:11.5px;line-height:1.1;font-weight:800;text-align:center;overflow:hidden;pointer-events:none}
+#plan .hashole .padd{display:none}
+#plan .dragbox{will-change:transform;transform-origin:50% 60%}
+#plan .dragbox .grip2{visibility:hidden}
+#plan .dragsrc{transition:opacity .12s}
+#plan .ptray{transition:transform .24s cubic-bezier(.22,1,.36,1)}
+#plan .dragbox{overflow:visible!important}
+#plan .dragbox .pp{border-radius:0 0 14px 14px;overflow:hidden}
+#plan .dragbox .when{position:absolute;left:8px;top:-15px;padding:4px 10px;border-radius:999px;font-size:12px;line-height:1.2;font-weight:800;white-space:nowrap;color:#2a1a00;background:var(--accent);box-shadow:0 6px 12px -6px rgba(0,0,0,.5)}
+#plan .dragbox .when[hidden]{display:none}
+@media (max-width:999px){
+#plan.dragnew .ptray{transform:translateY(calc(100% - 20px))}
+#plan.dragput .ptray{transform:translateY(calc(100% - 62px))}
+#plan.dragput .ptray::after{content:"Drop here to take it off the plan"!important;position:absolute!important;inset:0!important;display:block!important;padding-top:20px!important;border-radius:inherit;text-align:center;font-weight:800;color:var(--xt)!important;background:var(--panel)!important}
+#plan.dragput .ptray.over::after{background:color-mix(in srgb,var(--bad) 16%,var(--panel))!important}
+#plan.dragging .pstrip button{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--brand) 40%,transparent)}
+#plan.dragging .pstrip button.over{box-shadow:inset 0 0 0 3px var(--accent)}
+#plan.dragging .tboxes{opacity:0}
+}
+@media (prefers-reduced-motion:reduce){#plan .ptray{transition:none}}
 /* "All ..." tests */
 .allb .cover{background:var(--deep)}.pcard.wide{grid-column:1/-1}.pcard.wide .pc-next{flex-wrap:wrap}
 .allrow{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px 16px}.allrow .tx{flex:1 1 260px}.allrow h3{margin:0}.allrow .hsub{min-height:0}.allbtns{display:flex;flex-wrap:wrap;gap:8px}.allbtns small{font-size:11.5px;font-weight:700;opacity:.8}
@@ -967,7 +988,7 @@ function drawGoal(first){const{T,d,got}=badges(false),goal=goalN(),n=d[daysAgo(0
    h=start set by hand, in minutes after midnight, m=length in minutes, x=ticked by hand (1 done, 0 not done), f=all were answered before it was planned, so it is a repeat and only a tick finishes it, t=time ---------- */
 const PB=["Morning","Afternoon","Evening"],PK={1:"★",0:"All",ap:"BR & PB",m:"Muscles"},SLUGS=new Map(DATA.slice(0,SUBJ_N).map((S,k)=>[S.slug,k]));
 const ahead=n=>daysAgo(-n),dLab=(d,o)=>new Date(d+"T12:00").toLocaleDateString("en-US",o),dFull=d=>d===ahead(0)?"Today":d===ahead(1)?"Tomorrow":dLab(d,{weekday:"long",month:"long",day:"numeric"});
-let planW=0,planD="",planG="",planSel=null,planAt=null,DG=null,noClick=0;
+let planW=0,planD="",planG="",planSel=null,planAt=null,DG=false,planSim=null;
 const planSubj=s=>s==="moina"?{name:"MOINA Mastery",abbr:"MO",c:COVERS[6]}:SLUGS.has(s)?{name:DATA[SLUGS.get(s)].name,abbr:DATA[SLUGS.get(s)].abbr,c:COVERS[SLUGS.get(s)%COVERS.length]}:null;
 /* questions and answered of one subject. d is null while the book questions are not loaded */
 function planN(s,k){if(k==="m")return moinaCount();const si=SLUGS.get(s);if(k==="ap"){const xs=AP_S&&AP_S[si];return xs?{t:xs.length,d:xs.filter(x=>x.id in prog).length}:{t:AP_N[s]||0,d:null}}
@@ -982,17 +1003,20 @@ function planTimes(xs){const{hs,len}=planSet(),days={};xs.forEach(x=>{x.len=x.m|
     for(let b=0;b<3;b++){at=Math.max(at,hs[b]);days[d].filter(x=>x.h===undefined&&x.b===b).sort((p,q)=>p.o-q.o||(p.key<q.key?-1:1)).forEach(x=>{own.forEach(y=>{if(at<y.to&&at+x.len>y.from)at=y.to});x.from=at;at=x.to=at+x.len})}}
   return xs}
 const planDone=x=>x.x!==undefined?!!x.x:!x.f&&x.n.t>0&&x.n.d>=x.n.t;
-function planAll(){const o=[];for(const k in ROUNDS)if(k.startsWith("plan|")){const r=ROUNDS[k];if(r&&r.d&&planSubj(r.s)){const x={...r,key:k,n:planN(r.s,r.k)};x.done=planDone(x);o.push(x)}}return planTimes(o).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.b-b.b||a.from-b.from||a.o-b.o||(a.key<b.key?-1:1))}
+function planAll(){const o=[],R=planSim||ROUNDS;for(const k in R)if(k.startsWith("plan|")){const r=R[k];if(r&&r.d&&planSubj(r.s)){const x={...r,key:k,n:planN(r.s,r.k)};x.done=planDone(x);o.push(x)}}return planTimes(o).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.b-b.b||a.from-b.from||a.o-b.o||(a.key<b.key?-1:1))}
 const planCut=()=>{const c=daysAgo(120);return o=>{for(const k in o)if(k.startsWith("plan|")&&o[k].d<c)delete o[k]}};
 const planQ=xs=>xs.reduce((s,x)=>s+(x.k==="m"?0:x.n.t),0),many=(n,w)=>NUM(n)+" "+w+(n===1?"":"s");
 /* what = {s,k} a new box, or {key} one that is already on the plan. before = the box it goes in front of. b<0 = the emptiest time of that day */
-function planPut(what,d,b,before){const all=planAll();if(d<ahead(0))return;if(b<0){const n=[0,1,2].map(y=>all.filter(x=>x.d===d&&x.b===y&&x.key!==what.key).length);b=n.indexOf(Math.min(...n))}
+const planWrite=f=>planSim?f(planSim):setRounds(f);
+function planPut(what,d,b,before){const all=planAll();if(d<ahead(0))return false;if(b<0){const n=[0,1,2].map(y=>all.filter(x=>x.d===d&&x.b===y&&x.key!==what.key).length);b=n.indexOf(Math.min(...n))}
   const old=what.key&&all.find(x=>x.key===what.key),s=old?old.s:what.s,k=old?old.k:what.k,xs=all.filter(x=>x.d===d&&x.b===b&&x.key!==what.key),name=planSubj(s).name;
-  if(xs.some(x=>x.s===s&&x.k===k)){toast(esc(name)+" is already there");return}
+  if(xs.some(x=>x.s===s&&x.k===k)){if(!planSim)toast(esc(name)+" is already there");return false}
   const p=before?xs.findIndex(x=>x.key===before):-1,at=p<0?xs.length:p,free=y=>y.h===undefined,L=xs.slice(0,at).filter(free).pop(),H=xs.slice(at).find(free),lo=L?L.o:null,hi=H?H.o:null,/* its own time stays when it only goes to another day */keep=old&&old.h!==undefined&&old.d!==d&&old.b===b,o=lo===null&&hi===null?1:lo===null?hi-1:hi===null?lo+1:(lo+hi)/2,t=Date.now(),cut=planCut();
-  if(old)setRounds(m=>{if(!m[old.key])return;const{h,...r}=m[old.key];m[old.key]=keep?{...r,h,d,b,o,t}:{...r,d,b,o,t}});
-  else{const n=planN(s,k),key="plan|"+t.toString(36)+Math.random().toString(36).slice(2,6),x={d,b,s,k,o,t};if(n.t&&n.d>=n.t)x.f=1;setRounds(m=>{cut(m);m[key]=x})}
-  if(d!==planD&&innerWidth<1000)toast(esc(name)+" → "+esc(d===ahead(0)?"Today":dLab(d,{weekday:"short",month:"short",day:"numeric"}))+", "+PB[b].toLowerCase())}
+  if(old)planWrite(m=>{if(!m[old.key])return;const{h,...r}=m[old.key];m[old.key]=keep?{...r,h,d,b,o,t}:{...r,d,b,o,t}});
+  else{const n=planN(s,k),key="plan|"+t.toString(36)+Math.random().toString(36).slice(2,6),x={d,b,s,k,o,t};if(n.t&&n.d>=n.t)x.f=1;planWrite(m=>{cut(m);m[key]=x})}
+  if(!planSim&&d!==planD&&innerWidth<1000)toast(esc(name)+" → "+esc(d===ahead(0)?"Today":dLab(d,{weekday:"short",month:"short",day:"numeric"}))+", "+PB[b].toLowerCase());return true}
+/* the time a box would get, tried out on a copy of the plan */
+function planPreview(what,d,b,before){planSim={};for(const k in ROUNDS)if(k.startsWith("plan|"))planSim[k]={...ROUNDS[k]};const had=new Set(Object.keys(planSim));try{if(!planPut(what,d,b,before))return "Already there";const x=planAll().find(y=>what.key?y.key===what.key:!had.has(y.key));return x?span(x.from,x.to):""}finally{planSim=null}}
 function planOff(key){setRounds(o=>{delete o[key]})}
 function planStart(x){if(x.k==="m")return go("moina");st.ap=x.k==="ap";if(!st.ap)st.imp=x.k==="1";Object.assign(st,{subj:SLUGS.get(x.s),topic:"",part:"all"});go("quiz","cont")}
 const planTab=()=>lastTab(),planPct=n=>n.d===null||!n.t?0:Math.min(100,100*n.d/n.t);
@@ -1013,7 +1037,7 @@ function planHours(){const s=planSet();PB.forEach((b,k)=>{$("ph"+k).value=hhmm(s
 function saveHours(){const s=planSet(),len=+$("plen").value||s.len;let hs=PB.map((_,n)=>mins($("ph"+n).value));if(hs.includes(null)||hs[0]>=hs[1]||hs[1]>=hs[2]){toast("Morning, afternoon and evening have to be in order");hs=s.hs}
   if(hs.join()!==s.hs.join()||len!==s.len){setRounds(o=>{o["plan|me"]={...o["plan|me"],hs,len,t:Date.now()}});drawPlan()}if(hs===s.hs)planHours()}
 PB.forEach((b,k)=>$("ph"+k).addEventListener("blur",saveHours));$("plen").onchange=saveHours;$("ptime").onclick=()=>{const p=$("phours"),on=p.hidden;p.hidden=!on;$("ptime").setAttribute("aria-expanded",on);if(on)planHours()};$("phok").onclick=()=>{saveHours();$("phours").hidden=true;$("ptime").setAttribute("aria-expanded",false)};
-function drawPlan(){if(DG){DG.redraw=true;return}const ai=document.activeElement;if(ai&&ai.matches("#pboard input"))return;clearTimeout(planWait);const box=$("pbody"),now=ahead(0),tab=planTab(),all=planAll();
+function drawPlan(){if(DG)return;const ai=document.activeElement;if(ai&&ai.matches("#pboard input"))return;clearTimeout(planWait);const box=$("pbody"),now=ahead(0),tab=planTab(),all=planAll();
   if(!planD||planD<ahead(planW)||planD>ahead(planW+6))planD=ahead(planW);if(!planG)planG=DATA[st.subj].group;if((st.ap||all.some(x=>x.k==="ap"&&x.d>=daysAgo(7)))&&!AP&&!apState)apLoad();
   if(planSel&&planSel.key&&!all.some(x=>x.key===planSel.key))planSel=null;
   const f=document.activeElement&&document.activeElement.dataset.fk,tr=$("ptray").querySelector(".tboxes"),sx=tr?tr.scrollLeft:0,days=[0,1,2,3,4,5,6].map(k=>ahead(planW+k)),wk=all.filter(x=>x.d>=days[0]&&x.d<=days[6]);
@@ -1037,11 +1061,73 @@ function drawPlan(){if(DG){DG.redraw=true;return}const ai=document.activeElement
   box.classList.toggle("arm",!!arm);if(planSel||planAt){const o=document.querySelector(".htoast");if(o)o.classList.remove("on")}const m=$("pmsg");m.hidden=!(planSel&&!planSel.key||planAt);
   m.lastElementChild.textContent=planAt?"Done":"Cancel";if(!m.hidden)$("pmsgt").textContent=planAt?"Tap a subject to add it to "+dFull(planAt.d)+", "+PB[planAt.b].toLowerCase()+".":"Now tap a time for "+planSubj(planSel.s).name+".";
   if(f){const e=[...$("plan").querySelectorAll("[data-fk]")].find(x=>x.dataset.fk===f);if(e)e.focus({preventScroll:true})}}
+/* ---------- dragging, the same in the Recall and the Book Review planner. A mouse drags at once. A finger holds a box for a moment, pulls it up out of the tray, or takes it by its dots.
+   o: root, board, tray, strip = parts of the page; box(el) = what is dragged; can(what) = may it be taken off; put, off = do it; label = what the gap says; day(d) = show that day; busy, draw; narrow; edge() = [top,bottom] of what can be seen; roll(px) scrolls ---------- */
+function planDrag(o){
+  const calm = matchMedia("(prefers-reduced-motion:reduce)"), HOT = "[data-slot],[data-day],.ptray", EASE = "cubic-bezier(.22,1,.36,1)", hole = document.createElement("div"); hole.className = "phole"; hole.setAttribute("aria-hidden","true");
+  let P = null, raf = 0, quiet = -1e4; const all = (s,r)=>[...(r||o.root).querySelectorAll(s)], go = (el,k,ms)=>calm.matches?null:el.animate(k,{duration:ms,easing:EASE});
+  /* boxes slide from where they were to where they are now. A box that was not there before comes from "from" */
+  const rects = ()=>new Map(all(".put",o.board).map(x=>[x.dataset.key,x.getBoundingClientRect()]).filter(x=>x[1].width));
+  const slide = (was,from,ms)=>{ if(calm.matches) return; all(".put",o.board).map(x=>[x,x.getBoundingClientRect()]).forEach(([x,r])=>{ const a = was.get(x.dataset.key)||from; if(!a||!r.width) return; const dx = a.left-r.left, dy = a.top-r.top; if(Math.abs(dx)+Math.abs(dy)<1) return; if(a===from){ x.style.zIndex = 8; x.style.position = "relative"; }
+      const m = go(x,[{transform:"translate("+dx+"px,"+dy+"px)"},{transform:"none"}],ms||240); if(m) m.onfinish = ()=>{ x.style.zIndex = x.style.position = ""; }; }); };
+  /* ---- where it would land ---- */
+  const unmark = ()=>{ if(!P.to) return; P.to.classList.remove("over","hashole"); clearTimeout(P.dayT); };
+  function mark(t,bf){
+    if(t===P.to&&bf===P.bf) return; const was = P.slot||t&&t.dataset.slot?rects():null; if(t!==P.to) unmark(); const near = t!==P.to; P.to = t; P.bf = bf; hole.remove(); P.slot = !!(t&&t.dataset.slot);
+    /* the box covers the gap, so it carries the time itself */ const w = !t?"":t.classList.contains("ptray")?"Take off the plan":P.slot?"":o.label(P.what,t.dataset.day,-1); if(!P.slot){ P.when.textContent = w; P.when.hidden = !w; }
+    if(!t){ if(was) slide(was,null,170); return; }
+    t.classList.add("over"); if(P.slot){ t.classList.add("hashole"); const n = bf&&all(".put",t).find(x=>x.dataset.key===bf), add = t.querySelector(".padd"), [d,b] = t.dataset.slot.split("|"); t.insertBefore(hole,n||add); hole.textContent = P.when.textContent = o.label(P.what,d,+b,bf); P.when.hidden = false; if(near) go(hole,[{transform:"scaleY(.3)",opacity:0},{transform:"none",opacity:1}],160); slide(was,null,170); }
+    else if(near&&o.strip.contains(t)&&!t.matches("[aria-pressed=true]")){ const d = t.dataset.day; P.dayT = setTimeout(()=>{ if(P&&P.on&&P.to===t){ o.day(d); P.again = true; if(navigator.vibrate) try{ navigator.vibrate(8); }catch(e){} } },430); }
+  }
+  function aim(){
+    const el = document.elementFromPoint(P.x,P.y); let t = el&&el.closest(HOT); if(t&&!o.root.contains(t)) t = null; if(t&&(t.classList.contains("past")||t.classList.contains("ptray")&&!P.what.key)) t = null;
+    /* between two times: the closest one is meant */
+    if(!t&&!(el&&el.closest(".ptray,.pbar,.phours"))){ let best = 34; all("[data-slot]",o.board).forEach(s=>{ const r = s.getBoundingClientRect(); if(!r.width) return; const g = Math.hypot(Math.max(r.left-P.x,0,P.x-r.right),Math.max(r.top-P.y,0,P.y-r.bottom)); if(g<best){ best = g; t = s; } }); }
+    let bf = null; if(t&&t.dataset.slot){ const y = P.y-t.getBoundingClientRect().top, low = hole.parentNode===t?hole.offsetTop:1e9, shift = hole.offsetHeight+6, n = all(".put",t).find(x=>x!==P.b&&y<x.offsetTop-(x.offsetTop>low?shift:0)+x.offsetHeight/2); /* measured as if the gap were not there, so it never flickers */ if(n) bf = n.dataset.key; } mark(t,bf);
+  }
+  /* ---- one step per frame, however many moves the finger makes ---- */
+  const place = ()=>{ P.g.style.transform = "translate3d("+(P.x-P.dx).toFixed(1)+"px,"+(P.y-P.dy-P.up).toFixed(1)+"px,0) rotate("+P.tilt.toFixed(2)+"deg) scale(1.04)"; };
+  function step(now){
+    if(!P||!P.on) return; const dt = Math.min(50,now-(P.t||now)); P.t = now; const vx = P.x-(P.lx===undefined?P.x:P.lx), vy = P.y-(P.ly===undefined?P.y:P.ly); P.lx = P.x; P.ly = P.y;
+    if(!calm.matches) P.tilt += (Math.max(-7,Math.min(7,vx*.55))-P.tilt)*.18;
+    /* close to an edge the page moves, faster the closer it gets, and not when the box is only passing through */
+    const [top,low] = o.edge(), onStrip = P.to&&o.strip.contains(P.to), a = onStrip?0:Math.max(0,1-(P.y-top)/64), z = Math.max(0,1-(low-P.y)/64); let v = a?-a:z; if(v<0&&vy>1||v>0&&vy<-1) v = 0; if(!v) P.near = 0; else if(!P.near) P.near = now; let rolled = false;
+    if(v&&now-P.near>160){ const r = o.board.getBoundingClientRect(); let px = Math.max(1.5,Math.pow(Math.min(1,Math.abs(v)),1.4)*dt*.95); /* only as far as a part of the plan is still out of view */ px = v>0?Math.min(px,r.bottom-low+14):o.narrow()?Math.min(px,top+26-r.top):px; if(px>.4) rolled = o.roll(v>0?px:-px); }
+    if(vx||vy||Math.abs(P.tilt)>.05||!P.t0){ place(); P.t0 = 1; } if(P.ax===undefined||Math.abs(P.x-P.ax)+Math.abs(P.y-P.ay)>2||rolled||P.again){ P.ax = P.x; P.ay = P.y; P.again = false; aim(); }
+    raf = requestAnimationFrame(step);
+  }
+  function begin(){
+    if(!P||P.on) return; clearTimeout(P.hold); if(!P.b.isConnected){ P = null; return; } const r = P.b.getBoundingClientRect(), touch = P.type!=="mouse"; P.what = o.box(P.b); o.busy(true); P.on = true; P.org = r; const wide = Math.min(r.width,touch?210:1e9); P.dx = Math.min(P.x0-r.left,wide-24); P.dy = P.y0-r.top; P.up = touch?10:0; P.tilt = 0; P.to = P.bf = null;
+    const g = P.g = P.b.cloneNode(true); g.classList.add("dragbox"); g.classList.remove("used","sel"); g.style.width = wide+"px"; g.style.height = P.b.classList.contains("sel")?"":r.height+"px"; g.setAttribute("aria-hidden","true"); all("[data-fk]",g).forEach(x=>x.removeAttribute("data-fk")); const act = g.querySelector(".pact"); if(act) act.remove(); if(P.what.n>1) g.insertAdjacentHTML("beforeend",'<span class="cnt">'+P.what.n+"</span>"); P.when = document.createElement("span"); P.when.className = "when"; P.when.hidden = true; g.append(P.when); o.root.append(g);
+    (P.what.els||[P.b]).forEach(x=>x.classList.add("dragsrc")); o.root.classList.add("dragging",P.what.key?"dragput":"dragnew"); document.body.classList.add("plandrag"); place(); go(g,[{scale:".95",opacity:.6},{scale:"1",opacity:1}],150);
+    if(touch&&navigator.vibrate) try{ navigator.vibrate(12); }catch(e){} try{ P.b.setPointerCapture(P.id); }catch(e){} raf = requestAnimationFrame(step);
+  }
+  function end(drop){
+    if(!P) return; const p = P; clearTimeout(p.hold); if(!p.on){ P = null; return; } cancelAnimationFrame(raf); if(drop) aim(); const to = p.to, bf = p.bf, from = p.g.getBoundingClientRect(), was = rects(), hit = to&&{slot:to.dataset.slot,day:to.dataset.day,tray:to.classList.contains("ptray"),r:to.getBoundingClientRect(),strip:o.strip.contains(to)};
+    unmark(); hole.remove(); P = null; o.root.classList.remove("dragging","dragput","dragnew"); document.body.classList.remove("plandrag"); all(".dragsrc").forEach(x=>x.classList.remove("dragsrc")); o.busy(false); const bye = (k,ms)=>{ const m = go(p.g,k,ms); if(m) m.onfinish = ()=>p.g.remove(); else p.g.remove(); }, here = p.g.style.transform;
+    quiet = performance.now(); if(!p.far){ p.g.remove(); if(drop&&p.tap&&p.tap.isConnected){ quiet = -1e4; p.tap.click(); quiet = performance.now(); } return; } /* held but never moved: that is a slow tap */
+    let done = false; if(drop&&hit){ if(hit.tray){ o.off(p.what); done = true; } else if(hit.slot){ const [d,b] = hit.slot.split("|"); done = o.put(p.what,d,+b,bf); } else done = o.put(p.what,hit.day,-1); }
+    const c = "translate3d("+(hit?hit.r.left+hit.r.width/2-from.width/2:0)+"px,"+(hit?hit.r.top+hit.r.height/2-from.height/2:0)+"px,0) scale(.15)";
+    if(done&&hit.tray) bye([{transform:here,opacity:1},{transform:here+" scale(.7)",opacity:0}],170); else if(done&&hit.strip) bye([{transform:here,opacity:1},{transform:c,opacity:.2}],230); else if(done) p.g.remove();
+    else bye([{transform:here},{transform:"translate3d("+p.org.left+"px,"+p.org.top+"px,0)"}],220);
+    o.draw(); if(done){ if(p.what.key) was.delete(p.what.key); slide(was,from,260); }
+  }
+  /* ---- mouse, finger and pen ---- */
+  o.root.addEventListener("pointerdown",e=>{ if(P||e.button||!e.isPrimary) return; const b = e.target.closest(".sbox:not(.tool)"); if(!b||e.target.closest(".tick,.pact")) return; P = {b,tap:e.target.closest("button"),id:e.pointerId,type:e.pointerType,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,far:0}; if(e.pointerType!=="mouse"&&!e.target.closest(".grip2")) P.hold = setTimeout(begin,230); });
+  addEventListener("pointermove",e=>{ if(!P||e.pointerId!==P.id) return; P.x = e.clientX; P.y = e.clientY; const ax = Math.abs(P.x-P.x0), ay = Math.abs(P.y-P.y0), d = Math.hypot(ax,ay); P.far = Math.max(P.far,d>5?d:0); if(P.on){ e.preventDefault(); return; }
+    if(d<7) return; /* a finger that moves before the hold is over scrolls the page or the tray; a pull up out of the tray, and the dots, drag at once */
+    if(P.type!=="mouse"&&P.hold&&!(P.b.closest(".ptray")&&(!o.narrow()||ay>ax))){ clearTimeout(P.hold); P = null; return; } begin(); },{passive:false});
+  o.root.addEventListener("touchmove",e=>{ if(P&&P.on&&e.cancelable) e.preventDefault(); },{passive:false});
+  addEventListener("pointerup",e=>{ if(P&&e.pointerId===P.id){ P.x = e.clientX; P.y = e.clientY; end(true); } }); addEventListener("pointercancel",e=>{ if(P&&e.pointerId===P.id) end(false); }); addEventListener("blur",()=>end(false));
+  o.root.addEventListener("dragstart",e=>e.preventDefault()); o.root.addEventListener("contextmenu",e=>{ if(P||e.target.closest(".sbox")&&matchMedia("(pointer:coarse)").matches) e.preventDefault(); });
+  return {on:()=>!!P&&P.on, cancel:()=>end(false), quiet:()=>performance.now()-quiet<350, rects, slide};
+}
 /* taps and the keyboard */
-$("plan").addEventListener("click",e=>{if(performance.now()-noClick<350){e.preventDefault();return}if(e.target.closest(".pact label"))return;const ai=document.activeElement;if(ai&&ai.matches("#pboard input"))ai.blur();const b=e.target.closest("button"),slot=e.target.closest("[data-slot]"),put=e.target.closest(".put"),a=b&&b.dataset.a,x=put&&planAll().find(y=>y.key===put.dataset.key);
-  const into=()=>{const[d,k]=slot.dataset.slot.split("|");const w=planSel;planSel=null;planPut(w,d,+k)};
+$("plan").addEventListener("click",e=>{if(planPull.quiet()){e.preventDefault();return}if(e.target.closest(".pact label"))return;const ai=document.activeElement;if(ai&&ai.matches("#pboard input"))ai.blur();const b=e.target.closest("button"),slot=e.target.closest("[data-slot]"),put=e.target.closest(".put"),a=b&&b.dataset.a,x=put&&planAll().find(y=>y.key===put.dataset.key);
+  /* a box that is placed by tapping glides over from the tray */let fly=null;const was=planPull.rects(),from=()=>{const s=$("ptray").querySelector("[data-new][aria-pressed=true]")||b&&b.dataset.new&&b;return s?s.getBoundingClientRect():null};
+  const into=()=>{const[d,k]=slot.dataset.slot.split("|");const w=planSel;planSel=null;fly=planPut(w,d,+k)&&from()};
   if(b&&b.dataset.g){planG=b.dataset.g;$("ptray").querySelector(".tboxes").scrollLeft=0}
-  else if(b&&b.dataset.new){const w={s:b.dataset.new,k:b.dataset.k};if(planAt)planPut(w,planAt.d,planAt.b);else planSel=planSel&&planSel.s===w.s&&planSel.k===w.k?null:w}
+  else if(b&&b.dataset.new){const w={s:b.dataset.new,k:b.dataset.k};if(planAt)fly=planPut(w,planAt.d,planAt.b)&&from();else planSel=planSel&&planSel.s===w.s&&planSel.k===w.k?null:w}
   else if(a==="late"){const now=ahead(0),t=Date.now(),ks=planAll().filter(y=>y.d<now&&!y.done).map(y=>y.key);setRounds(o=>{ks.forEach(k=>{if(o[k])o[k]={...o[k],d:now,t}})});planW=0;planD=now;toast("Moved to today")}
   else if(a==="tick"&&x){const v=x.done?0:1,t=Date.now();setRounds(o=>{if(o[x.key])o[x.key]={...o[x.key],x:v,t}})}
   else if(a==="go"&&x){planSel=null;return planStart(x)}
@@ -1052,29 +1138,18 @@ $("plan").addEventListener("click",e=>{if(performance.now()-noClick<350){e.preve
   else if(b&&b.parentElement===$("pstrip"))planD=b.dataset.day;
   else if(slot&&planSel){if(planSel.key&&put&&put.dataset.key===planSel.key)return;into()}
   else if(a==="add"){const[d,k]=slot.dataset.slot.split("|");planAt=planAt&&planAt.d===d&&planAt.b===+k?null:{d,b:+k}}
-  else if(planSel&&e.target.closest("header[data-day]")){const w=planSel;planSel=null;planPut(w,e.target.closest("header").dataset.day,-1)}
-  else if(planSel&&planSel.key&&!put)planSel=null;else return;drawPlan()});
+  else if(planSel&&e.target.closest("header[data-day]")){const w=planSel;planSel=null;fly=planPut(w,e.target.closest("header").dataset.day,-1)&&from()}
+  else if(planSel&&planSel.key&&!put)planSel=null;else return;drawPlan();planPull.slide(was,fly||null)});
 $("pprev").onclick=()=>{planW-=7;planD="";planAt=null;drawPlan()};$("pnext").onclick=()=>{planW+=7;planD="";planAt=null;drawPlan()};$("pnow").onclick=()=>{planW=0;planD="";drawPlan()};
 {const b=$("pclear");let t;const ask=on=>{b.classList.toggle("sure",on);b.textContent=on?"Sure?":"Clear";b.setAttribute("aria-label",on?"Tap again to take the unfinished boxes of these 7 days off the plan":"Clear the unfinished boxes of these 7 days")};ask(false);
   b.onclick=()=>{clearTimeout(t);if(!b.classList.contains("sure")){ask(true);t=setTimeout(()=>ask(false),3000);return}ask(false);const ks=planAll().filter(x=>x.d>=ahead(planW)&&x.d<=ahead(planW+6)&&!x.done).map(x=>x.key);setRounds(o=>{ks.forEach(k=>delete o[k])});planSel=planAt=null;drawPlan()}}
-/* dragging, with a mouse, a finger or a pen. A finger drags a box on the plan by its grip, so the page can still scroll */
-(()=>{let P=null,raf=0;const root=$("plan"),HOT="[data-slot],[data-day],#ptray";
-  const clear=()=>root.querySelectorAll(".over,.ins").forEach(x=>x.classList.remove("over","ins"));
-  const end=drop=>{if(!P)return;const p=P;P=null;cancelAnimationFrame(raf);if(!p.on)return;noClick=performance.now();document.body.classList.remove("dragging");p.g.remove();p.b.classList.remove("dragsrc");clear();DG=null;
-    if(drop&&p.to){const what=p.b.dataset.key?{key:p.b.dataset.key}:{s:p.b.dataset.new,k:p.b.dataset.k};if(p.to.id==="ptray"){if(what.key)planOff(what.key)}
-      else if(p.to.dataset.slot){const[d,k]=p.to.dataset.slot.split("|");planPut(what,d,+k,p.bf)}else planPut(what,p.to.dataset.day,-1)}
-    drawPlan()};
-  const aim=()=>{const p=P;clear();p.to=p.bf=null;const el=document.elementFromPoint(p.x,p.y),t=el&&el.closest(HOT);if(!t||!root.contains(t)||t.classList.contains("past")||t.id==="ptray"&&!p.b.dataset.key)return;p.to=t;t.classList.add("over");
-    if(t.dataset.slot){const n=[...t.querySelectorAll(".put")].filter(x=>x!==p.b).find(x=>{const r=x.getBoundingClientRect();return p.y<r.top+r.height/2});if(n){p.bf=n.dataset.key;n.classList.add("ins")}}};
-  const move=()=>{P.g.style.transform="translate("+(P.x-P.dx)+"px,"+(P.y-P.dy)+"px) rotate(2deg)"};
-  const roll=()=>{if(!P||!P.on)return;const low=P.fix?$("ptray").getBoundingClientRect().top:innerHeight,v=P.y<56&&!(P.to&&P.to.parentElement===$("pstrip"))?-9:P.y>low-50&&P.y<low?9:0;/* only after the box is held near an edge */if(!v)P.near=0;else if(!P.near)P.near=performance.now();else if(performance.now()-P.near>350){const y=scrollY;scrollBy(0,v);if(scrollY!==y)aim()}raf=requestAnimationFrame(roll)};
-  root.addEventListener("pointerdown",e=>{if(P||e.button||!e.isPrimary)return;const b=e.target.closest(".sbox");if(!b||e.target.closest(".tick,.pact"))return;if(e.pointerType==="touch"&&b.dataset.key&&!e.target.closest(".grip2"))return;P={b,id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY}});
-  addEventListener("pointermove",e=>{if(!P||e.pointerId!==P.id)return;P.x=e.clientX;P.y=e.clientY;
-    if(!P.on){const ax=Math.abs(P.x-P.x0),ay=Math.abs(P.y-P.y0);if(Math.hypot(ax,ay)<7)return;/* a finger that goes sideways scrolls the tray */if(!P.b.isConnected||e.pointerType==='touch'&&P.b.dataset.new&&ax>=ay&&getComputedStyle(P.b).touchAction==='pan-x'){P=null;return}const r=P.b.getBoundingClientRect();P.on=true;DG=P;planSel=planAt=null;P.fix=getComputedStyle($("ptray")).position==="fixed";P.dx=P.x0-r.left;P.dy=P.y0-r.top;const g=P.g=P.b.cloneNode(true);g.classList.add("dragbox");g.classList.remove("used","sel");g.style.width=r.width+"px";g.setAttribute("aria-hidden","true");document.body.append(g);P.b.classList.add("dragsrc");document.body.classList.add("dragging");try{P.b.setPointerCapture(P.id)}catch(x){}roll()}
-    e.preventDefault();move();aim()},{passive:false});
-  addEventListener("pointerup",e=>{if(P&&e.pointerId===P.id)end(true)});addEventListener("pointercancel",e=>{if(P&&e.pointerId===P.id)end(false)});addEventListener("blur",()=>end(false));
-  addEventListener("keydown",e=>{if(e.key!=="Escape"||st.view!=="plan")return;if(P)end(false);else if(planSel||planAt){planSel=planAt=null;drawPlan()}});
-  root.addEventListener("dragstart",e=>e.preventDefault());root.addEventListener("contextmenu",e=>{if(P||e.target.closest(".sbox")&&matchMedia("(pointer:coarse)").matches)e.preventDefault()})})();
+/* dragging */
+const planPull=planDrag({root:$("plan"),board:$("pboard"),tray:$("ptray"),strip:$("pstrip"),narrow:()=>getComputedStyle($("ptray")).position==="fixed",
+  box:b=>b.dataset.key?{key:b.dataset.key}:{s:b.dataset.new,k:b.dataset.k},off:w=>planOff(w.key),put:planPut,label:planPreview,draw:drawPlan,
+  busy:on=>{DG=on;if(on){planSel=planAt=null;$("pmsg").hidden=true;$("pbody").classList.remove("arm")}},
+  day:d=>{planD=d;[...$("pboard").querySelectorAll(".pday")].forEach((s,k)=>s.classList.toggle("on",ahead(planW+k)===d));[...$("pstrip").children].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.day===d)))},
+  edge:()=>{const s=$("pstrip").getBoundingClientRect(),r=$("ptray").getBoundingClientRect();return s.height?[s.bottom-20,r.top]:[0,innerHeight]},roll:px=>{const y=scrollY;scrollTo(0,y+px);return scrollY!==y}});
+addEventListener("keydown",e=>{if(e.key!=="Escape"||st.view!=="plan")return;if(planPull.on())planPull.cancel();else if(planSel||planAt){planSel=planAt=null;drawPlan()}});
 /* Home: what is planned for today */
 function planCard(box){const xs=planAll().filter(x=>x.d===ahead(0)),dn=xs.filter(x=>x.done).length,el=document.createElement("article");el.className="hcard allrow";
   el.innerHTML='<div class="hic" aria-hidden="true">🗓️</div><div class="tx"><h3>Today\'s plan</h3><p class="hsub">'+(xs.length?dn===xs.length?"All done for today. Nice work!":dn+" of "+xs.length+" done. Tap one to start.":"Nothing planned for today yet.")+'</p></div><div class="allbtns"></div>';const r=el.querySelector(".allbtns");
