@@ -246,7 +246,8 @@ select{flex:1 1 200px;min-width:0;min-height:42px;border:0;border-radius:14px;ba
 .pl{position:relative}.qbox>.pl{user-select:none;-webkit-user-select:none;margin-top:10px}.pl .grip{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 2px;color:var(--bt);font-size:12.5px;font-weight:800;cursor:grab;touch-action:none}.pl .grip i{width:46px;height:5px;border-radius:5px;background:color-mix(in srgb,var(--brand) 45%,transparent)}
 .pl .front{border-radius:16px;border:1.5px solid color-mix(in srgb,var(--brand) 38%,var(--line));background:var(--panel);padding:18px;position:relative;z-index:2;transition:transform .35s cubic-bezier(.2,.8,.2,1);touch-action:none}.pl .front.ap{touch-action:pan-y}.pl.drag .front{transition:none}
 .pl .ans{overflow:hidden;max-height:0;transition:max-height .45s ease;border-radius:0 0 16px 16px;background:color-mix(in srgb,var(--brand) 7%,var(--panel));margin:-14px 6px 0;padding:0 16px}.pl.open .ans{max-height:1400px;padding:24px 16px 16px}
-.grade{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}.grade button{flex:1 1 140px;min-height:48px;border:0;border-radius:14px;font-weight:800;font-size:15px;color:#fff}.grade .rv{flex-basis:100%;color:#2a1a00;background:var(--warm);box-shadow:0 8px 16px -8px rgba(255,140,40,.9),inset 0 1px 0 rgba(255,255,255,.5)}.grade .gk{background:var(--good)}.grade .gm{background:var(--bad)}.grade button:disabled{opacity:.4;cursor:default}
+.grade{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}.grade button{flex:1 1 140px;min-height:48px;border:0;border-radius:14px;font-weight:800;font-size:15px;color:#fff}.cprev{display:block;width:100%;margin-top:10px;min-height:44px}
+.grade .rv{flex-basis:100%;color:#2a1a00;background:var(--warm);box-shadow:0 8px 16px -8px rgba(255,140,40,.9),inset 0 1px 0 rgba(255,255,255,.5)}.grade .gk{background:var(--good)}.grade .gm{background:var(--bad)}.grade button:disabled{opacity:.4;cursor:default}
 /* pen and highlighter */
 #inkc{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#ink.on #inkc{pointer-events:auto;touch-action:none}
 #moina iframe{display:block;width:100%;min-height:640px;border:0;background:transparent;color-scheme:light}:root[data-theme=dark] #moina iframe{color-scheme:dark}
@@ -1188,8 +1189,8 @@ function show(back){checked=false;inkClear();ans=draft=null;if(back&&back.a&&(st
   const box=$("qcard"),rc=$("rcard");rc.hidden=true;rc.innerHTML="";
   if(!list.length){box.innerHTML='<div class="card empty">'+(st.missed?"No missed questions here. Nice work!":"No questions match.")+'</div>';return}
   if(i>=list.length){try{Gil.abort();Gil.stopWatch()}catch(e){}const pct=Math.round(100*rightCount/list.length);
-    box.innerHTML='<div class="card qbox"><div class="done"><div class="big">'+list.length+' / '+list.length+'</div><p>All answered. You got '+rightCount+' right ('+pct+'%).</p><div class="btns"><button class="next" id="again">Start again</button><button class="next ghost" id="redo">Retry missed</button></div></div></div>'+(isAll()?bySubj():'');if(isAll())$("rt").textContent=allName(st.subj);
-    $("again").onclick=()=>{st.missed=false;start("fresh")};$("redo").onclick=()=>{st.missed=true;start("fresh")};$("barI").style.width="100%";return}
+    box.innerHTML='<div class="card qbox"><div class="done"><div class="big">'+list.length+' / '+list.length+'</div><p>All answered. You got '+rightCount+' right ('+pct+'%).</p><div class="btns"><button class="next" id="again">Start again</button><button class="next ghost" id="redo">Retry missed</button><button class="next ghost" id="prev" type="button">Previous question</button></div></div></div>'+(isAll()?bySubj():'');if(isAll())$("rt").textContent=allName(st.subj);
+    $("again").onclick=()=>{st.missed=false;start("fresh")};$("redo").onclick=()=>{st.missed=true;start("fresh")};$("prev").onclick=prev;$("barI").style.width="100%";return}
   const it=list[i];if(isAll()){$("rt").textContent=it.topic;$("secs").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.s===it.topic)))}
   if(st.mode&&st.mode!=="type")return showCard(it);
   if(it.o){showPick(it);if(ans){replaying=true;try{pick(it,ans.k)}finally{replaying=false}}return}
@@ -1244,11 +1245,13 @@ function showCard(it){const box=$("qcard"),m=st.mode;cardState={it,revealed:fals
   let h='<div class="qhead">Card <em>'+(i+1)+'</em> / '+list.length+'</div>';
   if(m==="pull"){h+='<div class="pl" id="pl"><div class="front'+(it.o?' ap':'')+'" id="plf">'+frontHtml(it,'')+'<div class="grip" id="grip"><i></i>Pull down to reveal</div></div><div class="ans">'+backHtml(it)+'</div></div>'}
   else{h+='<div class="stage'+(m==="swipe"?' swp':'')+'" id="stg">'+(m==="swipe"?'<div class="swl ok" id="slok">KNEW IT</div><div class="swl no" id="slno">MISSED</div>':'')+'<div class="fc" id="fc"><div class="face front">'+frontHtml(it,m==="swipe"?'Tap to see the answer':'Tap to flip')+'</div><div class="face back">'+backHtml(it)+'<div class="tap">'+(m==="swipe"?'Swipe → knew it · ← missed it':'Tap to flip back')+'</div></div></div></div>'}
-  h+='<div class="grade"><button class="rv" id="rv" type="button">'+(m==="flip"?"Flip card":"Show answer")+'</button><button class="gm" id="gm" type="button" disabled>✗ Missed it</button><button class="gk" id="gk" type="button" disabled>✓ Knew it</button></div>';
-  box.className="cards";box.innerHTML='<div class="card qbox">'+h+'</div>';$("rv").onclick=()=>m==="pull"?cardState.open():$("fc").click();$("gm").onclick=()=>gradeCard(false);$("gk").onclick=()=>gradeCard(true);
+  h+='<div class="grade"><button class="rv" id="rv" type="button">'+(m==="flip"?"Flip card":"Show answer")+'</button><button class="gm" id="gm" type="button" disabled>✗ Missed it</button><button class="gk" id="gk" type="button" disabled>✓ Knew it</button></div><button class="next ghost cprev" id="prev" type="button"'+(i?'':' disabled')+'>Previous question</button>';
+  box.className="cards";box.innerHTML='<div class="card qbox">'+h+'</div>';$("prev").onclick=prev;$("rv").onclick=()=>m==="pull"?cardState.open():$("fc").click();$("gm").onclick=()=>gradeCard(false);$("gk").onclick=()=>gradeCard(true);
   if(m==="pull")initPull();else{const fc=$("fc");sizeFc(fc);fc.querySelectorAll("img").forEach(x=>x.onload=()=>sizeFc(fc));fc.addEventListener("click",()=>{if(cardState.dragged){cardState.dragged=false;return}if(m==="flip"||!cardState.revealed){fc.classList.toggle("flipped");reveal();inkDraw()}});if(m==="swipe")initSwipe()}}
 function reveal(){if(!cardState||cardState.revealed)return;cardState.revealed=true;if(st.mode!=="flip")$("rv").hidden=true;$("gm").disabled=false;$("gk").disabled=false;rationale(cardState.it)}
-function gradeCard(knew){const c=cardState;if(!c||!c.revealed||c.graded)return;c.graded=true;const it=c.it;ans={g:1};if(!knew&&st.mode==="swipe"&&!it._rq){it._rq=1;if(isAll())putBack(list,it);else list.push(it)}mark(it,knew?"right":"wrong");
+function gradeCard(knew){const c=cardState;if(!c||!c.revealed||c.graded)return;c.graded=true;const it=c.it;ans={g:1};if(!knew&&st.mode==="swipe"&&!it._rq){it._rq=1;if(isAll())putBack(list,it);else list.push(it)}
+  else if(knew&&it._rq){const n=list.lastIndexOf(it);if(n>i){list.splice(n,1);it._rq=0}} /* missed, then changed to known with Previous: it does not have to come again */
+  mark(it,knew?"right":"wrong");
   try{Gil.result(knew)}catch(e){}
   setTimeout(()=>{next()},st.mode==="swipe"?260:0)}
 function initSwipe(){const stg=$("stg"),fc=$("fc");let x0=null,y0=0,dx=0,horiz=null;
@@ -1279,7 +1282,7 @@ function mark(it,g,override){if(replaying){it._r=prog[it.id]===1;return}const wa
   if(!override){streak=r?streak+1:0;goalAdd(it.id)}else streak++;keepRound();drawBar();later("counts",()=>{if(st.view==="quiz"){drawSecs();drawTypes();drawOverall()}})}
 function next(){try{Gil.die()}catch(e){}i++;show();toQ()}
 /* back to the question before: it opens again, and a new answer replaces the old one in the score */
-function prev(){if(!i)return;i--;const it=list[i];if(it._r===undefined)it._r=prog[it.id]===1;show();toQ()}
+function prev(){if(!i||st.mode&&st.mode!=="type"&&cardState&&cardState.graded&&cardState.it===list[i])return;i--;const it=list[i];if(it._r===undefined)it._r=prog[it.id]===1;show();toQ()}
 /* ---------- pen, highlighter, eraser over the question and answer (as in the PT hub). Ink clears on the next question. ---------- */
 let inkTool="off",inkCol={pen:"brand",hi:"accent"},strokes=[],inkNow=null,inkPid=null,stylus=false,tap=null,finger=null,downAt=0,penAt=0;
 const WIN=/Windows/.test(navigator.userAgent); /* there the browser would scroll with the pen too, so fingers are scrolled by script */
