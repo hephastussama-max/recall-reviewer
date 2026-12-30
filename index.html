@@ -352,6 +352,17 @@ html.lg-on,html.lg-on body{overflow:hidden}html.lg-on body>main,html.lg-on body>
 .nvb[hidden]{display:none}
 @media (max-width:999px){.plate{margin-bottom:12px}}
 @media (prefers-reduced-motion:reduce){.put.miss,.allbtns .bk.miss{box-shadow:0 0 0 2px var(--panel),0 0 0 4px #ef4444,0 0 14px 6px rgba(239,68,68,.6)!important}.tboxes .sbox.miss,.plate{box-shadow:inset 0 0 0 2.5px #ef4444!important}}
+/* ---------- done: the box pops, a shine runs over it, and confetti flies from its tick ---------- */
+@keyframes yayPop{0%{scale:1}22%{scale:.95}50%{scale:1.05}74%{scale:.99}100%{scale:1}}
+@keyframes yayRing{0%{box-shadow:0 0 0 0 rgba(34,197,94,.95),0 0 0 0 rgba(34,197,94,.5)}100%{box-shadow:0 0 0 9px rgba(34,197,94,0),0 0 26px 16px rgba(34,197,94,0)}}
+@keyframes yayTick{0%{scale:.2;rotate:-70deg}55%{scale:1.6;rotate:10deg}100%{scale:1;rotate:0deg}}
+@keyframes yayShine{from{transform:translateX(-130%) skewX(-18deg)}to{transform:translateX(330%) skewX(-18deg)}}
+@keyframes yayLine{from{text-decoration-color:transparent}to{text-decoration-color:currentColor}}
+.put.yay{animation:yayPop .6s cubic-bezier(.3,.7,.4,1),yayRing .95s ease-out!important;z-index:2}
+.put.yay .tick::before{animation:yayTick .6s cubic-bezier(.3,1.5,.5,1);background:#22c55e!important;color:#fff!important}
+.put.yay b{animation:yayLine .7s .15s both}
+.yayshine{position:absolute;top:0;bottom:0;left:0;width:42%;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);transform:translateX(-130%);animation:yayShine .85s .12s ease-out both}
+.yaybit{position:fixed;left:0;top:0;z-index:9998;pointer-events:none;will-change:transform,opacity}
 </style>
 <script>
 /* light or dark, set before the first paint. The choice is shared with the Book Review site */
@@ -1031,7 +1042,23 @@ function planOnce(xs){const by=new Map(),drop=[],before=(p,q)=>{const a=planRank
   xs.forEach(x=>{const u=x.d+"|"+planKind(x),y=by.get(u);if(!y)by.set(u,x);else if(before(y,x))drop.push(x.key);else{drop.push(y.key);by.set(u,x)}});if(!planSim)planExtra=drop;return drop.length?xs.filter(x=>!drop.includes(x.key)):xs}
 /* missed = not done when its own end time has passed, or, with an automatic time, when the next part of the day has started. p = when it was put there: something planned for an hour that was already over has until the end of the day */
 function planMissed(x,hs){if(x.done)return false;const D=new Date(x.d+"T00:00").getTime(),e=x.h!==undefined?x.to:Math.max(x.to,x.b<2?hs[x.b+1]:1440),end=D+e*6e4;return Date.now()>=((x.p||0)>=end?D+Math.max(e,1440)*6e4:end)}
-function planBadge(){const n=planAll().filter(x=>x.miss).length,b=document.querySelector('.nv[data-go="plan"]');if(!b)return;let e=b.querySelector(".nvb");if(!e){e=document.createElement("span");e.className="nvb";e.setAttribute("aria-hidden","true");b.append(e)}e.hidden=!n;e.textContent=n>9?"9+":n;if(n)b.setAttribute("aria-label","Planner, "+n+" missed");else b.removeAttribute("aria-label")}
+/* ---------- the celebration when something on a plan becomes done: by its tick, or because every question is answered ----------
+   was = what each box was when it was last drawn, tap = the box that was just ticked. Nothing plays for boxes that were done before, or were ticked on another device */
+function planNews(was,xs,tap){return xs.filter(x=>{if(x.x===undefined&&x.n.d===null)return false;const old=was.get(x.key);was.set(x.key,x.done);return x.done&&old===false&&(x.key===tap||x.x===undefined)})}
+function planParty(root,news,xs,say,word){
+  if(!news.length||news.length>3)return;const x=news[0],day=xs.filter(y=>y.d===x.d),dn=day.filter(y=>y.done).length,all=dn===day.length,still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  say(all?"🎉 Everything "+word(x.d)+" is done!":"✅ Done! "+dn+" of "+day.length+" "+word(x.d));if(still)return;
+  requestAnimationFrame(()=>{let k=0;news.forEach(y=>{const c=[...root.querySelectorAll(".put")].find(e=>e.dataset.key===y.key);if(!c||!c.offsetParent)return;
+      const s=document.createElement("span");s.className="yayshine";c.append(s);c.classList.add("yay");setTimeout(()=>{c.classList.remove("yay");s.remove()},1100);
+      const r=c.querySelector(".tick").getBoundingClientRect(),X=r.left+r.width/2,Y=r.top+r.height/2;if(Y<0||Y>innerHeight)return;k++;planBits(X,Y,all?46:28,getComputedStyle(c).getPropertyValue("--c").trim(),1)});
+    if(all&&k)[.12,.5,.88].forEach((f,n)=>setTimeout(()=>planBits(innerWidth*f,innerHeight*.62,30,"",1.7),220+n*150))})}
+function planBits(X,Y,n,c,far){const cs=["#22c55e","#ffc20e","#ff8a5c","#3fa9f5","#ff5d8f","#a879f2"].concat(c?[c,c]:[]),box=document.createDocumentFragment(),go=[];
+  for(let k=0;k<n;k++){const e=document.createElement("i"),w=6+Math.random()*6,round=Math.random()<.35,a=-Math.PI/2+(Math.random()-.5)*2.5,v=(70+Math.random()*130)*far,dx=Math.cos(a)*v,dy=Math.sin(a)*v,q=(Math.random()-.5)*900;
+    e.className="yaybit";e.setAttribute("aria-hidden","true");e.style.cssText="width:"+w+"px;height:"+(round?w:w*.55)+"px;border-radius:"+(round?"50%":"2px")+";background:"+cs[k%cs.length];box.append(e);
+    go.push(()=>{const at=(x,y,t,s)=>"translate("+(X+x-w/2)+"px,"+(Y+y-w/2)+"px) rotate("+t+"deg) scale("+s+")";e.animate([{transform:at(0,0,0,.3),opacity:1,easing:"cubic-bezier(.1,.7,.4,1)"},{transform:at(dx,dy,q*.5,1),opacity:1,offset:.38,easing:"cubic-bezier(.5,0,.9,.6)"},{transform:at(dx*1.35,dy+150+Math.random()*130,q,.8),opacity:0}],{duration:1000+Math.random()*700,fill:"both"}).onfinish=()=>e.remove()})}
+  document.body.append(box);go.forEach(f=>f())}
+const planWas=new Map();let planTap="";
+function planBadge(){planAll().forEach(x=>{if(!planWas.has(x.key)&&!(x.x===undefined&&x.n.d===null))planWas.set(x.key,x.done)});const n=planAll().filter(x=>x.miss).length,b=document.querySelector('.nv[data-go="plan"]');if(!b)return;let e=b.querySelector(".nvb");if(!e){e=document.createElement("span");e.className="nvb";e.setAttribute("aria-hidden","true");b.append(e)}e.hidden=!n;e.textContent=n>9?"9+":n;if(n)b.setAttribute("aria-label","Planner, "+n+" missed");else b.removeAttribute("aria-label")}
 function planAll(){const o=[],R=planSim||ROUNDS;for(const k in R)if(k.startsWith("plan|")){const r=R[k];if(r&&r.d&&planSubj(r.s)){const x={...r,key:k,n:planN(r.s,r.k)};x.done=planDone(x);o.push(x)}}const xs=planTimes(planOnce(o)),hs=planSet().hs;xs.forEach(x=>{x.miss=planMissed(x,hs)});return xs.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.b-b.b||a.from-b.from||a.o-b.o||(a.key<b.key?-1:1))}
 const planCut=()=>{const c=daysAgo(120);return o=>{for(const k in o)if(k.startsWith("plan|")&&o[k].d<c)delete o[k]}};
 const planQ=xs=>xs.reduce((s,x)=>s+(x.k==="m"?0:x.n.t),0),many=(n,w)=>NUM(n)+" "+w+(n===1?"":"s");
@@ -1094,6 +1121,7 @@ function drawPlan(){if(DG)return;const ai=document.activeElement;if(ai&&ai.match
       +PB.map((b,k)=>{const ys=xs.filter(x=>x.b===k),at=planAt&&planAt.d===d&&planAt.b===k;return '<div class="pslot'+(at?" at":"")+'"'+(past?'':' data-slot="'+d+'|'+k+'"')+'><span class="lb">'+b+'<small>from '+clock1(planSet().hs[k])+'</small></span>'+ys.map(card).join("")+(past?'':'<button type="button" class="padd" data-a="add" data-fk="a'+d+k+'" aria-label="'+(arm?"Place in ":"Add to ")+esc(dFull(d))+" "+b.toLowerCase()+'">'+(arm?"Place here":at?"Tap a subject":!all.length&&d===now&&!k?"Drag a subject here":"+")+'</button>')+'</div>'}).join("")+'</section>'}).join("");
   box.classList.toggle("arm",!!arm);if(planSel||planAt){const o=document.querySelector(".htoast");if(o)o.classList.remove("on")}const m=$("pmsg");m.hidden=!(planSel&&!planSel.key||planAt||planNote);
   m.lastElementChild.textContent=planNote?"Keep both":planAt?"Done":"Cancel";m.lastElementChild.dataset.a=planNote?"both":"esc";if(!m.hidden)$("pmsgt").textContent=planNote?planNote.name+" moved here from "+(planNote.rec.d===now?"today":dLab(planNote.rec.d,{weekday:"short",month:"short",day:"numeric"}))+".":planAt?"Tap a subject to add it to "+dFull(planAt.d)+", "+PB[planAt.b].toLowerCase()+".":"Now tap a time for "+planSubj(planSel.s).name+".";
+  {const w=planNews(planWas,all,planTap);planTap="";planParty($("plan"),w,all,toast,d=>d===now?"today":"for "+dLab(d,{weekday:"long"}))}
   planBadge();
   if(f){const e=[...$("plan").querySelectorAll("[data-fk]")].find(x=>x.dataset.fk===f);if(e)e.focus({preventScroll:true})}}
 /* ---------- dragging, the same in the Recall and the Book Review planner. A mouse drags at once. A finger holds a box for a moment, pulls it up out of the tray, or takes it by its dots.
@@ -1164,7 +1192,7 @@ $("plan").addEventListener("click",e=>{if(planPull.quiet()){e.preventDefault();r
   if(b&&b.dataset.g){planG=b.dataset.g;$("ptray").querySelector(".tboxes").scrollLeft=0}
   else if(b&&b.dataset.new){const w={s:b.dataset.new,k:b.dataset.k};if(planAt)fly=planPut(w,planAt.d,planAt.b)&&from();else planSel=planSel&&planSel.s===w.s&&planSel.k===w.k?null:w}
   else if(a==="late"){const now=ahead(0),t=Date.now(),xs=planAll(),has=new Set(xs.filter(y=>y.d===now).map(planKind)),ys=xs.filter(y=>y.d<now&&!y.done);setRounds(o=>{ys.forEach(y=>{const u=planKind(y);if(!o[y.key])return;if(has.has(u))delete o[y.key];else{has.add(u);o[y.key]={...o[y.key],d:now,t,p:t}}})});planW=0;planD=now;toast("Moved to today")}
-  else if(a==="tick"&&x){const v=x.done?0:1,t=Date.now();setRounds(o=>{if(o[x.key])o[x.key]={...o[x.key],x:v,t}})}
+  else if(a==="tick"&&x){const v=x.done?0:1,t=Date.now();planTap=v?x.key:"";setRounds(o=>{if(o[x.key])o[x.key]={...o[x.key],x:v,t}})}
   else if(a==="go"&&x){planSel=null;return planStart(x)}
   else if(a==="auto"&&x){const t=Date.now();setRounds(o=>{if(!o[x.key])return;const{h,m,...r}=o[x.key];o[x.key]={...r,b:x.b,t,p:t}})}
   else if(a==="off"&&x){planSel=null;planOff(x.key)}
