@@ -338,6 +338,20 @@ html.lg-on,html.lg-on body{overflow:hidden}html.lg-on body>main,html.lg-on body>
 #boot .bt-bar{position:relative;width:160px;height:3px;border-radius:3px;background:rgba(46,196,182,.18);overflow:hidden;margin-top:6px;animation:btUp .7s .5s both}#boot .bt-bar i{position:absolute;top:0;bottom:0;width:40%;border-radius:3px;background:linear-gradient(90deg,transparent,#2ec4b6,#7dd3fc,transparent);animation:btSweep 1.2s ease-in-out infinite}
 @keyframes btLogo{0%{opacity:0;transform:scale(.4) rotate(-20deg)}100%{opacity:1;transform:none}}@keyframes btUp{0%{opacity:0;transform:translateY(14px)}100%{transform:none}}@keyframes btShine{to{background-position:-200% 0}}@keyframes btSweep{0%{left:-40%}100%{left:100%}}@keyframes btGlow{0%{opacity:.75;transform:scale(.96)}100%{opacity:1;transform:scale(1.05)}}
 @media (prefers-reduced-motion:reduce){#boot *,#lg .box,#lg .ring,#lg .boom,#lg .pop,#lg .shake{animation:none!important}#boot.gone{transform:none;filter:none}}
+/* ---------- missed: its time is over and it is not done ---------- */
+@keyframes planMiss{0%,100%{box-shadow:0 0 0 2px var(--panel),0 0 0 4px #ef4444,0 0 7px 4px rgba(239,68,68,.45)}50%{box-shadow:0 0 0 2px var(--panel),0 0 0 4px #ef4444,0 0 20px 9px rgba(239,68,68,.8)}}
+@keyframes planMissIn{0%,100%{box-shadow:inset 0 0 0 2.5px rgba(239,68,68,.75)}50%{box-shadow:inset 0 0 0 2.5px #ef4444,inset 0 0 18px 4px rgba(239,68,68,.5)}}
+.put.miss{animation:planMiss 2s ease-in-out infinite;z-index:1}
+.tboxes .sbox.miss:not([aria-pressed=true]),.plate{animation:planMissIn 2s ease-in-out infinite}
+.msd{align-self:flex-start;width:fit-content;padding:1px 8px;border-radius:9px;background:#fff;color:#b91c1c!important;font-size:10.5px!important;font-weight:800!important;opacity:1!important}
+.pstrip em i.mi{background:#ef4444!important}
+.pstrip button:has(.mi){opacity:1}
+.allbtns .bk.miss{animation:planMiss 2s ease-in-out infinite}
+.mtx{display:block;margin-top:3px;color:color-mix(in srgb,#ef4444 78%,var(--ink));font-weight:800}
+.nvb{position:absolute;top:3px;left:calc(50% + 5px);min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:#dc2626;color:#fff;font:800 11px/18px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px var(--panel);pointer-events:none}
+.nvb[hidden]{display:none}
+@media (max-width:999px){.plate{margin-bottom:12px}}
+@media (prefers-reduced-motion:reduce){.put.miss,.allbtns .bk.miss{box-shadow:0 0 0 2px var(--panel),0 0 0 4px #ef4444,0 0 14px 6px rgba(239,68,68,.6)!important}.tboxes .sbox.miss,.plate{box-shadow:inset 0 0 0 2.5px #ef4444!important}}
 </style>
 <script>
 /* light or dark, set before the first paint. The choice is shared with the Book Review site */
@@ -1010,27 +1024,39 @@ function planTimes(xs){const{hs,len}=planSet(),days={};xs.forEach(x=>{x.len=x.m|
     for(let b=0;b<3;b++){at=Math.max(at,hs[b]);days[d].filter(x=>x.h===undefined&&x.b===b).sort((p,q)=>p.o-q.o||(p.key<q.key?-1:1)).forEach(x=>{own.forEach(y=>{if(at<y.to&&at+x.len>y.from)at=y.to});x.from=at;at=x.to=at+x.len})}}
   return xs}
 const planDone=x=>x.x!==undefined?!!x.x:!x.f&&x.n.t>0&&x.n.d>=x.n.t;
-function planAll(){const o=[],R=planSim||ROUNDS;for(const k in R)if(k.startsWith("plan|")){const r=R[k];if(r&&r.d&&planSubj(r.s)){const x={...r,key:k,n:planN(r.s,r.k)};x.done=planDone(x);o.push(x)}}return planTimes(o).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.b-b.b||a.from-b.from||a.o-b.o||(a.key<b.key?-1:1))}
+/* a subject is on a day only once. Copies (made by an older version, or by two devices at the same time) are dropped: the ticked one stays, then the one with its own time, then the first. Every device picks the same one */
+let planExtra=[],planNote=null,planNoteT=0;
+const planKind=x=>x.s+"|"+x.k+"|"+(x.f?1:0),planRank=x=>[x.x===1?0:1,x.done?0:1,x.h!==undefined?0:1,x.b,x.o,x.key];
+function planOnce(xs){const by=new Map(),drop=[],before=(p,q)=>{const a=planRank(p),b=planRank(q);for(let k=0;k<a.length;k++)if(a[k]!==b[k])return a[k]<b[k];return true};
+  xs.forEach(x=>{const u=x.d+"|"+planKind(x),y=by.get(u);if(!y)by.set(u,x);else if(before(y,x))drop.push(x.key);else{drop.push(y.key);by.set(u,x)}});if(!planSim)planExtra=drop;return drop.length?xs.filter(x=>!drop.includes(x.key)):xs}
+/* missed = not done when its own end time has passed, or, with an automatic time, when the next part of the day has started. p = when it was put there: something planned for an hour that was already over has until the end of the day */
+function planMissed(x,hs){if(x.done)return false;const D=new Date(x.d+"T00:00").getTime(),e=x.h!==undefined?x.to:Math.max(x.to,x.b<2?hs[x.b+1]:1440),end=D+e*6e4;return Date.now()>=((x.p||0)>=end?D+Math.max(e,1440)*6e4:end)}
+function planBadge(){const n=planAll().filter(x=>x.miss).length,b=document.querySelector('.nv[data-go="plan"]');if(!b)return;let e=b.querySelector(".nvb");if(!e){e=document.createElement("span");e.className="nvb";e.setAttribute("aria-hidden","true");b.append(e)}e.hidden=!n;e.textContent=n>9?"9+":n;if(n)b.setAttribute("aria-label","Planner, "+n+" missed");else b.removeAttribute("aria-label")}
+function planAll(){const o=[],R=planSim||ROUNDS;for(const k in R)if(k.startsWith("plan|")){const r=R[k];if(r&&r.d&&planSubj(r.s)){const x={...r,key:k,n:planN(r.s,r.k)};x.done=planDone(x);o.push(x)}}const xs=planTimes(planOnce(o)),hs=planSet().hs;xs.forEach(x=>{x.miss=planMissed(x,hs)});return xs.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.b-b.b||a.from-b.from||a.o-b.o||(a.key<b.key?-1:1))}
 const planCut=()=>{const c=daysAgo(120);return o=>{for(const k in o)if(k.startsWith("plan|")&&o[k].d<c)delete o[k]}};
 const planQ=xs=>xs.reduce((s,x)=>s+(x.k==="m"?0:x.n.t),0),many=(n,w)=>NUM(n)+" "+w+(n===1?"":"s");
 /* what = {s,k} a new box, or {key} one that is already on the plan. before = the box it goes in front of. b<0 = the emptiest time of that day */
 const planWrite=f=>planSim?f(planSim):setRounds(f);
 function planPut(what,d,b,before){const all=planAll();if(d<ahead(0))return false;if(b<0){const n=[0,1,2].map(y=>all.filter(x=>x.d===d&&x.b===y&&x.key!==what.key).length);b=n.indexOf(Math.min(...n))}
-  const old=what.key&&all.find(x=>x.key===what.key),s=old?old.s:what.s,k=old?old.k:what.k,xs=all.filter(x=>x.d===d&&x.b===b&&x.key!==what.key),name=planSubj(s).name;
-  if(xs.some(x=>x.s===s&&x.k===k)){if(!planSim)toast(esc(name)+" is already there");return false}
+  let old=what.key&&all.find(x=>x.key===what.key),gone="",note=null;const s=old?old.s:what.s,k=old?old.k:what.k,name=planSubj(s).name,n0=planN(s,k),u=old?planKind(old):planKind({s,k,f:n0.t>0&&n0.d>=n0.t}),same=all.filter(x=>x!==old&&planKind(x)===u),here=same.find(x=>x.d===d);
+  if(here&&(here.done||!old&&here.b===b)){if(!planSim)toast(esc(name)+" is already there");return false}
+  if(here){if(old)gone=here.key;else old=here}
+  else if(!old){/* it waits on another day already: it moves, it is not copied */const w=same.filter(x=>!x.done),m=w.find(x=>x.d>=ahead(0))||w[w.length-1];if(m){old=m;if(m.d>=ahead(0))note={key:m.key,rec:{...(planSim||ROUNDS)[m.key]},name}}}
+  const xs=all.filter(x=>x.d===d&&x.b===b&&x!==old&&x.key!==gone);
   const p=before?xs.findIndex(x=>x.key===before):-1,at=p<0?xs.length:p,free=y=>y.h===undefined,L=xs.slice(0,at).filter(free).pop(),H=xs.slice(at).find(free),lo=L?L.o:null,hi=H?H.o:null,/* its own time stays when it only goes to another day */keep=old&&old.h!==undefined&&old.d!==d&&old.b===b,o=lo===null&&hi===null?1:lo===null?hi-1:hi===null?lo+1:(lo+hi)/2,t=Date.now(),cut=planCut();
-  if(old)planWrite(m=>{if(!m[old.key])return;const{h,...r}=m[old.key];m[old.key]=keep?{...r,h,d,b,o,t}:{...r,d,b,o,t}});
-  else{const n=planN(s,k),key="plan|"+t.toString(36)+Math.random().toString(36).slice(2,6),x={d,b,s,k,o,t};if(n.t&&n.d>=n.t)x.f=1;planWrite(m=>{cut(m);m[key]=x})}
-  if(!planSim&&d!==planD&&innerWidth<1000)toast(esc(name)+" → "+esc(d===ahead(0)?"Today":dLab(d,{weekday:"short",month:"short",day:"numeric"}))+", "+PB[b].toLowerCase());return true}
+  if(old)planWrite(m=>{if(!m[old.key])return;if(gone)delete m[gone];const{h,...r}=m[old.key];m[old.key]={...r,...(keep?{h}:{}),d,b,o,t,...(old.d===d&&old.b===b?{}:{p:t})}});
+  else{const n=n0,key="plan|"+t.toString(36)+Math.random().toString(36).slice(2,6),x={d,b,s,k,o,t,p:t};if(n.t&&n.d>=n.t)x.f=1;planWrite(m=>{cut(m);m[key]=x});old={key}}
+  if(!planSim){planNote=note;clearTimeout(planNoteT);if(note)planNoteT=setTimeout(()=>{planNote=null;if(st.view==="plan")planLater()},12000)}
+  if(!planSim&&!note&&d!==planD&&innerWidth<1000)toast(esc(name)+" → "+esc(d===ahead(0)?"Today":dLab(d,{weekday:"short",month:"short",day:"numeric"}))+", "+PB[b].toLowerCase());return old.key}
 /* the time a box would get, tried out on a copy of the plan */
-function planPreview(what,d,b,before){planSim={};for(const k in ROUNDS)if(k.startsWith("plan|"))planSim[k]={...ROUNDS[k]};const had=new Set(Object.keys(planSim));try{if(!planPut(what,d,b,before))return "Already there";const x=planAll().find(y=>what.key?y.key===what.key:!had.has(y.key));return x?span(x.from,x.to):""}finally{planSim=null}}
+function planPreview(what,d,b,before){planSim={};for(const k in ROUNDS)if(k.startsWith("plan|"))planSim[k]={...ROUNDS[k]};const had=new Set(Object.keys(planSim));try{const key=planPut(what,d,b,before);if(!key)return "Already there";const x=planAll().find(y=>y.key===key);return x?(!what.key&&had.has(key)?"Moves · ":"")+span(x.from,x.to):""}finally{planSim=null}}
 function planOff(key){setRounds(o=>{delete o[key]})}
 function planStart(x){if(x.k==="m")return go("moina");st.ap=x.k==="ap";if(!st.ap)st.imp=x.k==="1";Object.assign(st,{subj:SLUGS.get(x.s),topic:"",part:"all"});go("quiz","cont")}
 const planTab=()=>lastTab(),planPct=n=>n.d===null||!n.t?0:Math.min(100,100*n.d/n.t);
 /* a time on a box: saved when its field is left, so the picker of a phone is never closed while it is in use */
 let planWait=0,planDown=false;
 function planTime(e){const el=e.target,put=el.closest(".put"),x=put&&planAll().find(y=>y.key===put.dataset.key);if(!x)return;const v=mins(el.value),was=mins(el.dataset.v);if(v===was)return;
-  const bad=()=>{el.value=el.dataset.v};if(v===null)return bad();const t=Date.now(),set=c=>setRounds(o=>{if(o[x.key])o[x.key]={...o[x.key],...c,t}});
+  const bad=()=>{el.value=el.dataset.v};if(v===null)return bad();const t=Date.now(),set=c=>setRounds(o=>{if(o[x.key])o[x.key]={...o[x.key],...c,t,p:t}});
   if(el.dataset.t==="h")set({h:v,b:partOf(v),m:x.len});
   else{const n=(v-x.from%1440+1440)%1440;if(n<5||n>720){toast("The end has to be after the start");return bad()}set({m:n})}
   const y=planAll().find(q=>q.key===x.key);put.querySelectorAll("input").forEach(i=>{i.value=i.dataset.v=hhmm(i.dataset.t==="h"?y.from:y.to)})}
@@ -1044,29 +1070,31 @@ function planHours(){const s=planSet();PB.forEach((b,k)=>{$("ph"+k).value=hhmm(s
 function saveHours(){const s=planSet(),len=+$("plen").value||s.len;let hs=PB.map((_,n)=>mins($("ph"+n).value));if(hs.includes(null)||hs[0]>=hs[1]||hs[1]>=hs[2]){toast("Morning, afternoon and evening have to be in order");hs=s.hs}
   if(hs.join()!==s.hs.join()||len!==s.len){setRounds(o=>{o["plan|me"]={...o["plan|me"],hs,len,t:Date.now()}});drawPlan()}if(hs===s.hs)planHours()}
 PB.forEach((b,k)=>$("ph"+k).addEventListener("blur",saveHours));$("plen").onchange=saveHours;$("ptime").onclick=()=>{const p=$("phours"),on=p.hidden;p.hidden=!on;$("ptime").setAttribute("aria-expanded",on);if(on)planHours()};$("phok").onclick=()=>{saveHours();$("phours").hidden=true;$("ptime").setAttribute("aria-expanded",false)};
-function drawPlan(){if(DG)return;const ai=document.activeElement;if(ai&&ai.matches("#pboard input"))return;clearTimeout(planWait);const box=$("pbody"),now=ahead(0),tab=planTab(),all=planAll();
+function drawPlan(){if(DG)return;const ai=document.activeElement;if(ai&&ai.matches("#pboard input"))return;clearTimeout(planWait);const box=$("pbody"),now=ahead(0),tab=planTab(),all=planAll();if(planExtra.length){const ks=planExtra;planExtra=[];setRounds(o=>ks.forEach(k=>{delete o[k]}))}
+  if(planSel||planAt||planNote&&!all.some(x=>x.key===planNote.key))planNote=null;
   if(!planD||planD<ahead(planW)||planD>ahead(planW+6))planD=ahead(planW);if(!planG)planG=DATA[st.subj].group;if((st.ap||all.some(x=>x.k==="ap"&&x.d>=daysAgo(7)))&&!AP&&!apState)apLoad();
   if(planSel&&planSel.key&&!all.some(x=>x.key===planSel.key))planSel=null;
   const f=document.activeElement&&document.activeElement.dataset.fk,tr=$("ptray").querySelector(".tboxes"),sx=tr?tr.scrollLeft:0,days=[0,1,2,3,4,5,6].map(k=>ahead(planW+k)),wk=all.filter(x=>x.d>=days[0]&&x.d<=days[6]);
   /* the boxes to plan */
   const groups=st.ap?GROUPS:[...GROUPS,"Anatomy"];if(!groups.includes(planG))planG=GROUPS[0];
-  const src=g=>g==="Anatomy"?[["moina","m"]]:DATA.slice(0,SUBJ_N).filter(S=>S.group===g).map(S=>[S.slug,tab]),on=(s,k)=>all.filter(x=>x.s===s&&x.k===k&&(x.d>=now||x.done)),L=src(planG).map(([s,k])=>({s,k,n:planN(s,k),on:on(s,k),i:planSubj(s)})).filter(x=>x.n.t);
+  const src=g=>g==="Anatomy"?[["moina","m"]]:DATA.slice(0,SUBJ_N).filter(S=>S.group===g).map(S=>[S.slug,tab]),on=(s,k)=>all.filter(x=>x.s===s&&x.k===k&&(x.d>=now||x.done)),L=src(planG).map(([s,k])=>({s,k,n:planN(s,k),on:on(s,k),i:planSubj(s),ms:all.filter(y=>y.s===s&&y.k===k&&y.miss).pop()})).filter(x=>x.n.t);L.forEach(x=>{if(x.on.some(y=>!y.done&&!y.miss))x.ms=null});
   $("ptray").innerHTML='<div class="thead"><div class="setchips" role="group" aria-label="Part of the reviewer">'+groups.map(g=>{const a=src(g).filter(([s,k])=>planN(s,k).t),n=a.filter(([s,k])=>on(s,k).length).length;return '<button type="button" class="setchip" data-fk="g'+esc(g)+'" data-g="'+esc(g)+'" aria-pressed="'+(g===planG)+'">'+esc(g)+'<small>'+n+'/'+a.length+'</small></button>'}).join("")+'</div><span class="thint">planned / subjects</span></div><div class="tboxes">'
-    +L.map(x=>{const nx=x.on.filter(y=>y.d>=now)[0],sel=planSel&&!planSel.key&&planSel.s===x.s&&planSel.k===x.k;return '<button type="button" class="sbox'+(x.on.length?' used':'')+'" data-new="'+x.s+'" data-k="'+x.k+'" data-fk="n'+x.s+'" aria-pressed="'+!!sel+'" style="--c:'+x.i.c+'"><span class="no" aria-hidden="true">'+esc(x.i.abbr)+'</span><b>'+esc(x.i.name)+'</b><small>'+many(x.n.t,x.k==="m"?"muscle":"question")+(nx?' · '+(nx.d===now?"today":dLab(nx.d,{month:"short",day:"numeric"})):x.on.length?' · done':'')+'</small><i class="pp"><i style="width:'+planPct(x.n)+'%"></i></i></button>'}).join("")+'</div>';
+    +L.map(x=>{const nx=x.on.filter(y=>y.d>=now)[0],sel=planSel&&!planSel.key&&planSel.s===x.s&&planSel.k===x.k;return '<button type="button" class="sbox'+(x.ms?' miss':x.on.length?' used':'')+'" data-new="'+x.s+'" data-k="'+x.k+'" data-fk="n'+x.s+'" aria-pressed="'+!!sel+'" style="--c:'+x.i.c+'"><span class="no" aria-hidden="true">'+esc(x.i.abbr)+'</span><b>'+esc(x.i.name)+'</b><small>'+many(x.n.t,x.k==="m"?"muscle":"question")+(x.ms?' · missed '+(x.ms.d===now?"today":dLab(x.ms.d,{month:"short",day:"numeric"})):nx?' · '+(nx.d===now?"today":dLab(nx.d,{month:"short",day:"numeric"})):x.on.length?' · done':'')+'</small><i class="pp"><i style="width:'+planPct(x.n)+'%"></i></i></button>'}).join("")+'</div>';
   $("ptray").querySelector(".tboxes").scrollLeft=sx;
   /* left over from earlier days */
-  const late=all.filter(x=>x.d<now&&!x.done),lb=$("plate");lb.hidden=!late.length;if(late.length)lb.innerHTML='<span><b>'+many(late.length,"box").replace("boxs","boxes")+'</b> from earlier days '+(late.length===1?"isn't":"aren't")+' done yet.</span><button type="button" class="bk sm pri" data-fk="late" data-a="late">Move to today</button>';
+  const late=all.filter(x=>x.d<now&&!x.done),lb=$("plate");lb.hidden=!late.length;if(late.length)lb.innerHTML='<span>⚠️ <b>You missed '+many(late.length,"subject")+'</b> from earlier days.</span><button type="button" class="bk sm pri" data-fk="late" data-a="late">Move to today</button>';
   $("prange").textContent=dLab(days[0],{month:"short",day:"numeric"})+" – "+dLab(days[6],{month:"short",day:"numeric"});$("pnow").hidden=!planW;
   $("psum").textContent=wk.length?many(wk.length,"box").replace("boxs","boxes")+" · "+NUM(planQ(wk))+" questions · "+wk.filter(x=>x.done).length+" done":"Nothing planned here yet";$("pclear").hidden=!wk.some(x=>!x.done);
-  $("pstrip").innerHTML=days.map(d=>{const xs=wk.filter(x=>x.d===d);return '<button type="button" data-day="'+d+'" data-fk="p'+d+'" class="'+(d===now?"now":"")+(d<now?" past":"")+'" aria-pressed="'+(d===planD)+'" aria-label="'+esc(dFull(d))+", "+many(xs.length,"box").replace("boxs","boxes")+'"><span>'+dLab(d,{weekday:"short"})+'</span><b>'+(+d.slice(8))+'</b><em>'+xs.slice(0,4).map(x=>'<i class="'+(x.done?"ok":"")+'"></i>').join("")+'</em></button>'}).join("");
-  const card=x=>{const i=planSubj(x.s),sel=planSel&&planSel.key===x.key;return '<div class="sbox put'+(x.done?" fin":"")+(sel?" sel":"")+'" data-key="'+x.key+'" style="--c:'+i.c+'"><span class="grip2" aria-hidden="true"></span><button type="button" class="tick" role="checkbox" aria-checked="'+x.done+'" data-a="tick" data-fk="t'+x.key+'" aria-label="'+esc(i.name)+' done"></button><button type="button" class="nm" data-a="pick" data-fk="k'+x.key+'" aria-expanded="'+!!sel+'"><small class="tm'+(x.clash?' clash':'')+'">'+(x.clash?'⚠ ':'')+span(x.from,x.to)+'</small><b>'+esc(i.name)+'</b><small>'+esc(PK[x.k])+' '+NUM(x.n.t)+'</small></button>'
+  $("pstrip").innerHTML=days.map(d=>{const xs=wk.filter(x=>x.d===d);return '<button type="button" data-day="'+d+'" data-fk="p'+d+'" class="'+(d===now?"now":"")+(d<now?" past":"")+'" aria-pressed="'+(d===planD)+'" aria-label="'+esc(dFull(d))+", "+many(xs.length,"box").replace("boxs","boxes")+'"><span>'+dLab(d,{weekday:"short"})+'</span><b>'+(+d.slice(8))+'</b><em>'+xs.slice(0,4).map(x=>'<i class="'+(x.done?"ok":x.miss?"mi":"")+'"></i>').join("")+'</em></button>'}).join("");
+  const card=x=>{const i=planSubj(x.s),sel=planSel&&planSel.key===x.key;return '<div class="sbox put'+(x.done?" fin":x.miss?" miss":"")+(sel?" sel":"")+'" data-key="'+x.key+'" style="--c:'+i.c+'"><span class="grip2" aria-hidden="true"></span><button type="button" class="tick" role="checkbox" aria-checked="'+x.done+'" data-a="tick" data-fk="t'+x.key+'" aria-label="'+esc(i.name)+' done"></button><button type="button" class="nm" data-a="pick" data-fk="k'+x.key+'" aria-expanded="'+!!sel+'">'+(x.miss?'<small class="msd">Missed</small>':'')+'<small class="tm'+(x.clash?' clash':'')+'">'+(x.clash?'⚠ ':'')+span(x.from,x.to)+'</small><b>'+esc(i.name)+'</b><small>'+esc(PK[x.k])+' '+NUM(x.n.t)+'</small></button>'
     +(sel?'<div class="pact"><label>From<input type="time" data-t="h" data-v="'+hhmm(x.from)+'" value="'+hhmm(x.from)+'"></label><label>To<input type="time" data-t="m" data-v="'+hhmm(x.to)+'" value="'+hhmm(x.to)+'"></label>'+(x.clash?'<p>Same time as another subject.</p>':'')+(x.h!==undefined||x.m?'<button type="button" class="auto" data-a="auto" data-fk="u'+x.key+'">Use automatic time</button>':'')+'<button type="button" data-a="go" data-fk="s'+x.key+'">▶ Start</button><button type="button" data-a="off" data-fk="r'+x.key+'">Remove</button></div>':'')+'<i class="pp"><i style="width:'+(x.done?100:planPct(x.n))+'%"></i></i></div>'};
   const goal=goalN(),arm=planSel||null;
   $("pboard").innerHTML=PB.map((b,k)=>'<span class="plab" style="grid-row:'+(k+2)+'" aria-hidden="true">'+b+'<small>'+clock1(planSet().hs[k])+'</small></span>').join("")+days.map((d,n)=>{const xs=wk.filter(x=>x.d===d),q=planQ(xs),past=d<now,dn=xs.filter(x=>x.done).length;
     return '<section class="pday'+(d===planD?" on":"")+(d===now?" now":"")+(past?" past":"")+'" style="--n:'+(n+2)+'" aria-label="'+esc(dFull(d))+'"><header'+(past?'':' data-day="'+d+'"')+'><h3><span class="s">'+(d===now?"Today":dLab(d,{weekday:"short"}))+' <b>'+(+d.slice(8))+'</b></span><span class="l">'+esc(dFull(d))+'</span></h3><small>'+(xs.length?NUM(q)+" questions"+(q>=goal?' <span class="ok">✓ goal</span>':''):past?"":"Free")+'</small>'+barHtml(dn,xs.length,"thin")+'</header>'
       +PB.map((b,k)=>{const ys=xs.filter(x=>x.b===k),at=planAt&&planAt.d===d&&planAt.b===k;return '<div class="pslot'+(at?" at":"")+'"'+(past?'':' data-slot="'+d+'|'+k+'"')+'><span class="lb">'+b+'<small>from '+clock1(planSet().hs[k])+'</small></span>'+ys.map(card).join("")+(past?'':'<button type="button" class="padd" data-a="add" data-fk="a'+d+k+'" aria-label="'+(arm?"Place in ":"Add to ")+esc(dFull(d))+" "+b.toLowerCase()+'">'+(arm?"Place here":at?"Tap a subject":!all.length&&d===now&&!k?"Drag a subject here":"+")+'</button>')+'</div>'}).join("")+'</section>'}).join("");
-  box.classList.toggle("arm",!!arm);if(planSel||planAt){const o=document.querySelector(".htoast");if(o)o.classList.remove("on")}const m=$("pmsg");m.hidden=!(planSel&&!planSel.key||planAt);
-  m.lastElementChild.textContent=planAt?"Done":"Cancel";if(!m.hidden)$("pmsgt").textContent=planAt?"Tap a subject to add it to "+dFull(planAt.d)+", "+PB[planAt.b].toLowerCase()+".":"Now tap a time for "+planSubj(planSel.s).name+".";
+  box.classList.toggle("arm",!!arm);if(planSel||planAt){const o=document.querySelector(".htoast");if(o)o.classList.remove("on")}const m=$("pmsg");m.hidden=!(planSel&&!planSel.key||planAt||planNote);
+  m.lastElementChild.textContent=planNote?"Keep both":planAt?"Done":"Cancel";m.lastElementChild.dataset.a=planNote?"both":"esc";if(!m.hidden)$("pmsgt").textContent=planNote?planNote.name+" moved here from "+(planNote.rec.d===now?"today":dLab(planNote.rec.d,{weekday:"short",month:"short",day:"numeric"}))+".":planAt?"Tap a subject to add it to "+dFull(planAt.d)+", "+PB[planAt.b].toLowerCase()+".":"Now tap a time for "+planSubj(planSel.s).name+".";
+  planBadge();
   if(f){const e=[...$("plan").querySelectorAll("[data-fk]")].find(x=>x.dataset.fk===f);if(e)e.focus({preventScroll:true})}}
 /* ---------- dragging, the same in the Recall and the Book Review planner. A mouse drags at once. A finger holds a box for a moment, pulls it up out of the tray, or takes it by its dots.
    o: root, board, tray, strip = parts of the page; box(el) = what is dragged; can(what) = may it be taken off; put, off = do it; label = what the gap says; day(d) = show that day; busy, draw; narrow; edge() = [top,bottom] of what can be seen; roll(px) scrolls ---------- */
@@ -1135,12 +1163,13 @@ $("plan").addEventListener("click",e=>{if(planPull.quiet()){e.preventDefault();r
   const into=()=>{const[d,k]=slot.dataset.slot.split("|");const w=planSel;planSel=null;fly=planPut(w,d,+k)&&from()};
   if(b&&b.dataset.g){planG=b.dataset.g;$("ptray").querySelector(".tboxes").scrollLeft=0}
   else if(b&&b.dataset.new){const w={s:b.dataset.new,k:b.dataset.k};if(planAt)fly=planPut(w,planAt.d,planAt.b)&&from();else planSel=planSel&&planSel.s===w.s&&planSel.k===w.k?null:w}
-  else if(a==="late"){const now=ahead(0),t=Date.now(),ks=planAll().filter(y=>y.d<now&&!y.done).map(y=>y.key);setRounds(o=>{ks.forEach(k=>{if(o[k])o[k]={...o[k],d:now,t}})});planW=0;planD=now;toast("Moved to today")}
+  else if(a==="late"){const now=ahead(0),t=Date.now(),xs=planAll(),has=new Set(xs.filter(y=>y.d===now).map(planKind)),ys=xs.filter(y=>y.d<now&&!y.done);setRounds(o=>{ys.forEach(y=>{const u=planKind(y);if(!o[y.key])return;if(has.has(u))delete o[y.key];else{has.add(u);o[y.key]={...o[y.key],d:now,t,p:t}}})});planW=0;planD=now;toast("Moved to today")}
   else if(a==="tick"&&x){const v=x.done?0:1,t=Date.now();setRounds(o=>{if(o[x.key])o[x.key]={...o[x.key],x:v,t}})}
   else if(a==="go"&&x){planSel=null;return planStart(x)}
-  else if(a==="auto"&&x){const t=Date.now();setRounds(o=>{if(!o[x.key])return;const{h,m,...r}=o[x.key];o[x.key]={...r,b:x.b,t}})}
+  else if(a==="auto"&&x){const t=Date.now();setRounds(o=>{if(!o[x.key])return;const{h,m,...r}=o[x.key];o[x.key]={...r,b:x.b,t,p:t}})}
   else if(a==="off"&&x){planSel=null;planOff(x.key)}
   else if(a==="pick"&&x&&!(planSel&&!planSel.key)){planAt=null;planSel=planSel&&planSel.key===x.key?null:{key:x.key};drawPlan();const el=planSel&&$("pboard").querySelector(".put.sel");if(el)el.scrollIntoView({block:"nearest",behavior:"smooth"});return}
+  else if(a==="both"&&planNote){const n=planNote,t=Date.now();planNote=null;setRounds(o=>{o["plan|"+t.toString(36)+Math.random().toString(36).slice(2,6)]={...n.rec,t}})}
   else if(a==="esc"){planSel=planAt=null}
   else if(b&&b.parentElement===$("pstrip"))planD=b.dataset.day;
   else if(slot&&planSel){if(planSel.key&&put&&put.dataset.key===planSel.key)return;into()}
@@ -1158,9 +1187,11 @@ const planPull=planDrag({root:$("plan"),board:$("pboard"),tray:$("ptray"),strip:
   edge:()=>{const s=$("pstrip").getBoundingClientRect(),r=$("ptray").getBoundingClientRect();return s.height?[s.bottom-20,r.top]:[0,innerHeight]},roll:px=>{const y=scrollY;scrollTo(0,y+px);return scrollY!==y}});
 addEventListener("keydown",e=>{if(e.key!=="Escape"||st.view!=="plan")return;if(planPull.on())planPull.cancel();else if(planSel||planAt){planSel=planAt=null;drawPlan()}});
 /* Home: what is planned for today */
-function planCard(box){const xs=planAll().filter(x=>x.d===ahead(0)),dn=xs.filter(x=>x.done).length,el=document.createElement("article");el.className="hcard allrow";
-  el.innerHTML='<div class="hic" aria-hidden="true">🗓️</div><div class="tx"><h3>Today\'s plan</h3><p class="hsub">'+(xs.length?dn===xs.length?"All done for today. Nice work!":dn+" of "+xs.length+" done. Tap one to start.":"Nothing planned for today yet.")+'</p></div><div class="allbtns"></div>';const r=el.querySelector(".allbtns");
-  xs.forEach(x=>{const b=btn("","bk"+(x.done?" isdone":""),()=>planStart(x));b.innerHTML='<span>'+(x.done?"✓ ":'<small>'+clock1(x.from)+'</small> ')+esc(planSubj(x.s).name)+'</span>';b.setAttribute("aria-label",(x.done?"Done: ":"Start ")+planSubj(x.s).name);r.append(b)});r.append(btn(xs.length?"Open planner":"Plan my day","bk pri",()=>go("plan")));box.append(el)}
+function planCard(box){const all=planAll(),early=all.filter(x=>x.miss&&x.d<ahead(0)).length,xs=all.filter(x=>x.d===ahead(0)),dn=xs.filter(x=>x.done).length,el=document.createElement("article");el.className="hcard allrow";
+  el.innerHTML='<div class="hic" aria-hidden="true">🗓️</div><div class="tx"><h3>Today\'s plan</h3><p class="hsub">'+(xs.length?dn===xs.length?"All done for today. Nice work!":dn+" of "+xs.length+" done. Tap one to start.":"Nothing planned for today yet.")+(early?'<span class="mtx">⚠️ You missed '+many(early,"subject")+' from earlier days.</span>':'')+'</p></div><div class="allbtns"></div>';const r=el.querySelector(".allbtns");
+  xs.forEach(x=>{const b=btn("","bk"+(x.done?" isdone":x.miss?" miss":""),()=>planStart(x));b.innerHTML='<span>'+(x.done?"✓ ":x.miss?'<small>Missed</small> ':'<small>'+clock1(x.from)+'</small> ')+esc(planSubj(x.s).name)+'</span>';b.setAttribute("aria-label",(x.done?"Done: ":"Start ")+planSubj(x.s).name);r.append(b)});r.append(btn(xs.length?"Open planner":"Plan my day","bk pri",()=>go("plan")));box.append(el)}
+/* the number on the Planner tab, and boxes that become missed while the page is open */
+{let was="";const look=()=>{if(document.hidden)return;planBadge();const now=planAll().filter(x=>x.miss).map(x=>x.key).join();if(now!==was){was=now;if(st.view==="plan")planLater()}};setTimeout(look,600);setInterval(look,15000);document.addEventListener("visibilitychange",look)}
 /* a page left open overnight shows the new day */
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&st.view==="plan")drawPlan();else if(!document.hidden&&st.view==="goal")drawGoal();else if(!document.hidden&&st.view==="dash")drawToday()});
 function shuffle(a){for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}return a}
